@@ -22,6 +22,7 @@ public class PassagerController {
     private final PassagerService service;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un passager")
     public ResponseEntity<PassagerResponseDTO> createPassager(@Valid @RequestBody PassagerRequestDTO requestDTO) {
         return new ResponseEntity<>(service.savePassager(requestDTO), HttpStatus.CREATED);
@@ -46,6 +47,7 @@ public class PassagerController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un passager")
     public ResponseEntity<Void> deletePassager(@PathVariable Long id) {
         service.deletePassager(id);
