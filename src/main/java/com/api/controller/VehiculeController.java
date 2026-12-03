@@ -22,6 +22,7 @@ public class VehiculeController {
     private final VehiculeService service;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un vehicule")
     public ResponseEntity<VehiculeResponseDTO> createVehicule(@Valid @RequestBody VehiculeRequestDTO requestDTO) {
         return new ResponseEntity<>(service.saveVehicule(requestDTO), HttpStatus.CREATED);
@@ -46,6 +47,7 @@ public class VehiculeController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un vehicule")
     public ResponseEntity<Void> deleteVehicule(@PathVariable Long id) {
         service.deleteVehicule(id);
