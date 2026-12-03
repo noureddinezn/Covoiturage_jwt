@@ -22,6 +22,7 @@ public class ReservationController {
     private final ReservationService service;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer une reservation")
     public ResponseEntity<ReservationResponseDTO> createReservation(@Valid @RequestBody ReservationRequestDTO requestDTO) {
         return new ResponseEntity<>(service.saveReservation(requestDTO), HttpStatus.CREATED);
@@ -46,6 +47,7 @@ public class ReservationController {
     }
 
     @PatchMapping("/{id}/annuler")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Annuler une reservation")
     public ResponseEntity<Void> annulerReservation(@PathVariable Long id) {
         service.annulerReservation(id);
@@ -53,6 +55,7 @@ public class ReservationController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer une reservation")
     public ResponseEntity<Void> deleteReservation(@PathVariable Long id) {
         service.deleteReservation(id);
