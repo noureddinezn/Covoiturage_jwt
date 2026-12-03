@@ -35,6 +35,16 @@ public class Passager {
     @Builder.Default
     private List<Reservation> reservations = new ArrayList<>();
 
+    @OneToOne
+    @JoinColumn(name = "utilisateur_id", unique = true)
+    private Utilisateur utilisateur;
 
+    public Utilisateur getUtilisateur() {
+        return utilisateur;
+    }
+
+    public void setUtilisateur(Utilisateur utilisateur) {
+        this.utilisateur = utilisateur;
+    }
 
 }
