@@ -22,6 +22,7 @@ public class ConducteurController {
     private final ConducteurService service;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un conducteur")
     public ResponseEntity<ConducteurResponseDTO> createConducteur(@Valid @RequestBody ConducteurRequestDTO requestDTO) {
         return new ResponseEntity<>(service.saveConducteur(requestDTO), HttpStatus.CREATED);
@@ -45,6 +46,7 @@ public class ConducteurController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un conducteur")
     public ResponseEntity<Void> deleteConducteur(@PathVariable Long id) {
         service.deleteConducteur(id);
