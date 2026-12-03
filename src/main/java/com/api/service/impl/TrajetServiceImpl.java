@@ -214,16 +214,11 @@ public class TrajetServiceImpl implements TrajetService {
     }
 
     private void verifierArret(TrajetPointArretRequestDTO arret, int position) {
-        if (arret == null) {
-            throw new BadRequestException("Chaque arret doit avoir une ville, un ordre, une heure et un prix.");
-        }
-
-        boolean informationsManquantes = texteVide(arret.getVille())
+        if (arret == null
+                || texteVide(arret.getVille())
                 || arret.getOrdre() == null
                 || arret.getHeurePassage() == null
-                || arret.getPrixDepuisDepart() == null;
-
-        if (informationsManquantes) {
+                || arret.getPrixDepuisDepart() == null) {
             throw new BadRequestException("Chaque arret doit avoir une ville, un ordre, une heure et un prix.");
         }
         if (arret.getOrdre() != position) {
