@@ -3,6 +3,8 @@ package com.api.service;
 import com.api.dto.request.ConducteurRequestDTO;
 import com.api.dto.response.ConducteurResponseDTO;
 import com.api.entity.Conducteur;
+import com.api.entity.Reservation;
+import com.api.enums.StatutReservation;
 import com.api.exception.BusinessException;
 import com.api.mapper.ConducteurMapper;
 import com.api.repository.ConducteurRepository;
@@ -13,9 +15,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
 
+import java.awt.print.Pageable;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
+import static java.util.Locale.filter;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -156,4 +163,5 @@ class ConducteurServiceImplTest {
         verify(repository).deleteById(1L);
         verifyNoInteractions(mapper);
     }
+
 }
