@@ -23,6 +23,7 @@ public class TrajetController {
     private final TrajetService service;
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un trajet")
     public ResponseEntity<TrajetResponseDTO> createTrajet(@Valid @RequestBody TrajetRequestDTO requestDTO) {
         return new ResponseEntity<>(service.saveTrajet(requestDTO), HttpStatus.CREATED);
@@ -47,6 +48,7 @@ public class TrajetController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un trajet")
     public ResponseEntity<Void> deleteTrajet(@PathVariable Long id) {
         service.deleteTrajet(id);
@@ -60,6 +62,7 @@ public class TrajetController {
     }
 
     @PatchMapping("/{id}/annuler")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Annuler un trajet")
     public ResponseEntity<Void> annulerTrajet(@PathVariable Long id) {
         service.annulerTrajet(id);
