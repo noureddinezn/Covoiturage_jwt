@@ -1,0 +1,335 @@
+﻿{
+    "reservations":  {
+                         "value":  [
+                                       {
+                                           "id":  2,
+                                           "passagerId":  5,
+                                           "trajetId":  3,
+                                           "pointMonteeId":  5,
+                                           "pointDescenteId":  7,
+                                           "nombrePlaces":  2,
+                                           "montantTotal":  300.00,
+                                           "dateReservation":  "2026-11-21T17:11:34.793619",
+                                           "statut":  "CONFIRMEE"
+                                       },
+                                       {
+                                           "id":  3,
+                                           "passagerId":  6,
+                                           "trajetId":  3,
+                                           "pointMonteeId":  6,
+                                           "pointDescenteId":  7,
+                                           "nombrePlaces":  1,
+                                           "montantTotal":  110.00,
+                                           "dateReservation":  "2026-11-21T17:11:46.552801",
+                                           "statut":  "CONFIRMEE"
+                                       },
+                                       {
+                                           "id":  4,
+                                           "passagerId":  7,
+                                           "trajetId":  4,
+                                           "pointMonteeId":  8,
+                                           "pointDescenteId":  10,
+                                           "nombrePlaces":  1,
+                                           "montantTotal":  100.00,
+                                           "dateReservation":  "2026-11-21T17:11:46.620643",
+                                           "statut":  "CONFIRMEE"
+                                       },
+                                       {
+                                           "id":  5,
+                                           "passagerId":  8,
+                                           "trajetId":  5,
+                                           "pointMonteeId":  11,
+                                           "pointDescenteId":  12,
+                                           "nombrePlaces":  1,
+                                           "montantTotal":  70.00,
+                                           "dateReservation":  "2026-11-21T17:11:46.682711",
+                                           "statut":  "CONFIRMEE"
+                                       },
+                                       {
+                                           "id":  6,
+                                           "passagerId":  9,
+                                           "trajetId":  6,
+                                           "pointMonteeId":  14,
+                                           "pointDescenteId":  16,
+                                           "nombrePlaces":  1,
+                                           "montantTotal":  50.00,
+                                           "dateReservation":  "2026-11-21T17:11:46.73795",
+                                           "statut":  "CONFIRMEE"
+                                       }
+                                   ],
+                         "Count":  5
+                     },
+    "trajets":  [
+                    {
+                        "id":  3,
+                        "conducteurId":  2,
+                        "vehiculeId":  3,
+                        "villeDepart":  "Casablanca",
+                        "villeArrivee":  "Tanger",
+                        "dateDepart":  "2026-11-23T08:00:00",
+                        "placesProposees":  3,
+                        "placesRestantes":  0,
+                        "statut":  "COMPLET"
+                    },
+                    {
+                        "id":  4,
+                        "conducteurId":  3,
+                        "vehiculeId":  4,
+                        "villeDepart":  "Marrakech",
+                        "villeArrivee":  "Casablanca",
+                        "dateDepart":  "2026-11-24T09:00:00",
+                        "placesProposees":  4,
+                        "placesRestantes":  3,
+                        "statut":  "PUBLIE"
+                    },
+                    {
+                        "id":  5,
+                        "conducteurId":  4,
+                        "vehiculeId":  5,
+                        "villeDepart":  "Rabat",
+                        "villeArrivee":  "Fes",
+                        "dateDepart":  "2026-11-25T10:00:00",
+                        "placesProposees":  3,
+                        "placesRestantes":  2,
+                        "statut":  "PUBLIE"
+                    },
+                    {
+                        "id":  6,
+                        "conducteurId":  5,
+                        "vehiculeId":  6,
+                        "villeDepart":  "Agadir",
+                        "villeArrivee":  "Taroudant",
+                        "dateDepart":  "2026-11-21T21:11:00",
+                        "placesProposees":  4,
+                        "placesRestantes":  3,
+                        "statut":  "PUBLIE"
+                    }
+                ],
+    "createdAt":  "2026-11-21T16:11:46",
+    "passagers":  [
+                      {
+                          "id":  5,
+                          "nom":  "El Fassi",
+                          "prenom":  "Sara",
+                          "email":  "sara.demo.covoiturage@example.com",
+                          "telephone":  "0708804100"
+                      },
+                      {
+                          "id":  6,
+                          "nom":  "Berrada",
+                          "prenom":  "Amine",
+                          "email":  "amine.demo.covoiturage@example.com",
+                          "telephone":  "0708804101"
+                      },
+                      {
+                          "id":  7,
+                          "nom":  "Idrissi",
+                          "prenom":  "Hajar",
+                          "email":  "hajar.demo.covoiturage@example.com",
+                          "telephone":  "0708804102"
+                      },
+                      {
+                          "id":  8,
+                          "nom":  "Bennani",
+                          "prenom":  "Omar",
+                          "email":  "omar.demo.covoiturage@example.com",
+                          "telephone":  "0708804103"
+                      },
+                      {
+                          "id":  9,
+                          "nom":  "Alaoui",
+                          "prenom":  "Lina",
+                          "email":  "lina.demo.covoiturage@example.com",
+                          "telephone":  "0708804104"
+                      },
+                      {
+                          "id":  10,
+                          "nom":  "Tahiri",
+                          "prenom":  "Mehdi",
+                          "email":  "mehdi.demo.covoiturage@example.com",
+                          "telephone":  "0708804105"
+                      },
+                      {
+                          "id":  11,
+                          "nom":  "Chraibi",
+                          "prenom":  "Aya",
+                          "email":  "aya.demo.covoiturage@example.com",
+                          "telephone":  "0708804106"
+                      },
+                      {
+                          "id":  12,
+                          "nom":  "Mansouri",
+                          "prenom":  "Yassine",
+                          "email":  "yassine.demo.covoiturage@example.com",
+                          "telephone":  "0708804107"
+                      },
+                      {
+                          "id":  13,
+                          "nom":  "El Amrani",
+                          "prenom":  "Chaimae",
+                          "email":  "chaimae.demo.covoiturage@example.com",
+                          "telephone":  "0708804108"
+                      },
+                      {
+                          "id":  14,
+                          "nom":  "Tazi",
+                          "prenom":  "Anas",
+                          "email":  "anas.demo.covoiturage@example.com",
+                          "telephone":  "0708804109"
+                      }
+                  ],
+    "vehicules":  [
+                      {
+                          "id":  3,
+                          "marque":  "Renault",
+                          "modele":  "Clio",
+                          "immatriculation":  "48120-A-6",
+                          "couleur":  "Gris",
+                          "capacite":  4,
+                          "conducteurId":  2
+                      },
+                      {
+                          "id":  4,
+                          "marque":  "Peugeot",
+                          "modele":  "208",
+                          "immatriculation":  "57231-B-1",
+                          "couleur":  "Bleu",
+                          "capacite":  4,
+                          "conducteurId":  3
+                      },
+                      {
+                          "id":  5,
+                          "marque":  "Hyundai",
+                          "modele":  "Tucson",
+                          "immatriculation":  "68342-D-6",
+                          "couleur":  "Noir",
+                          "capacite":  4,
+                          "conducteurId":  4
+                      },
+                      {
+                          "id":  6,
+                          "marque":  "Dacia",
+                          "modele":  "Duster",
+                          "immatriculation":  "79453-A-15",
+                          "couleur":  "Blanc",
+                          "capacite":  4,
+                          "conducteurId":  5
+                      },
+                      {
+                          "id":  7,
+                          "marque":  "Toyota",
+                          "modele":  "Corolla",
+                          "immatriculation":  "81564-B-6",
+                          "couleur":  "Argent",
+                          "capacite":  4,
+                          "conducteurId":  6
+                      },
+                      {
+                          "id":  8,
+                          "marque":  "Volkswagen",
+                          "modele":  "Golf",
+                          "immatriculation":  "92675-A-1",
+                          "couleur":  "Rouge",
+                          "capacite":  4,
+                          "conducteurId":  13
+                      }
+                  ],
+    "pointsArret":  [
+                        {
+                            "id":  5,
+                            "trajetId":  3,
+                            "ville":  "Casablanca",
+                            "ordre":  0,
+                            "heurePassage":  "2026-11-23T08:00:00",
+                            "prixDepuisDepart":  0.00
+                        },
+                        {
+                            "id":  6,
+                            "trajetId":  3,
+                            "ville":  "Rabat",
+                            "ordre":  1,
+                            "heurePassage":  "2026-11-23T09:30:00",
+                            "prixDepuisDepart":  40.00
+                        },
+                        {
+                            "id":  7,
+                            "trajetId":  3,
+                            "ville":  "Tanger",
+                            "ordre":  2,
+                            "heurePassage":  "2026-11-23T13:00:00",
+                            "prixDepuisDepart":  150.00
+                        },
+                        {
+                            "id":  8,
+                            "trajetId":  4,
+                            "ville":  "Marrakech",
+                            "ordre":  0,
+                            "heurePassage":  "2026-11-24T09:00:00",
+                            "prixDepuisDepart":  0.00
+                        },
+                        {
+                            "id":  9,
+                            "trajetId":  4,
+                            "ville":  "Benguerir",
+                            "ordre":  1,
+                            "heurePassage":  "2026-11-24T10:00:00",
+                            "prixDepuisDepart":  30.00
+                        },
+                        {
+                            "id":  10,
+                            "trajetId":  4,
+                            "ville":  "Casablanca",
+                            "ordre":  2,
+                            "heurePassage":  "2026-11-24T12:00:00",
+                            "prixDepuisDepart":  100.00
+                        },
+                        {
+                            "id":  11,
+                            "trajetId":  5,
+                            "ville":  "Rabat",
+                            "ordre":  0,
+                            "heurePassage":  "2026-11-25T10:00:00",
+                            "prixDepuisDepart":  0.00
+                        },
+                        {
+                            "id":  12,
+                            "trajetId":  5,
+                            "ville":  "Meknes",
+                            "ordre":  1,
+                            "heurePassage":  "2026-11-25T12:00:00",
+                            "prixDepuisDepart":  70.00
+                        },
+                        {
+                            "id":  13,
+                            "trajetId":  5,
+                            "ville":  "Fes",
+                            "ordre":  2,
+                            "heurePassage":  "2026-11-25T13:00:00",
+                            "prixDepuisDepart":  100.00
+                        },
+                        {
+                            "id":  14,
+                            "trajetId":  6,
+                            "ville":  "Agadir",
+                            "ordre":  0,
+                            "heurePassage":  "2026-11-21T21:11:00",
+                            "prixDepuisDepart":  0.00
+                        },
+                        {
+                            "id":  15,
+                            "trajetId":  6,
+                            "ville":  "Ait Melloul",
+                            "ordre":  1,
+                            "heurePassage":  "2026-11-21T21:41:00",
+                            "prixDepuisDepart":  15.00
+                        },
+                        {
+                            "id":  16,
+                            "trajetId":  6,
+                            "ville":  "Taroudant",
+                            "ordre":  2,
+                            "heurePassage":  "2026-11-21T22:41:00",
+                            "prixDepuisDepart":  50.00
+                        }
+                    ]
+}

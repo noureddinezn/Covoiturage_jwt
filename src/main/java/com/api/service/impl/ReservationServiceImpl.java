@@ -2,10 +2,7 @@ package com.api.service.impl;
 
 import com.api.dto.ReservationRequestDTO;
 import com.api.dto.response.ReservationResponseDTO;
-import com.api.entity.Passager;
-import com.api.entity.PointArret;
-import com.api.entity.Reservation;
-import com.api.entity.Trajet;
+import com.api.entity.*;
 import com.api.enums.StatutReservation;
 import com.api.enums.StatutTrajet;
 import com.api.exception.BusinessException;
@@ -20,15 +17,26 @@ import com.api.service.ReservationService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import jdk.jshell.Snippet;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.data.web.SpringDataWebProperties;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import org.springframework.data.domain.Pageable;
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class ReservationServiceImpl implements ReservationService {
 
@@ -45,6 +53,8 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
     public ReservationResponseDTO saveReservation(ReservationRequestDTO requestDTO) {
         verifierNombrePlaces(requestDTO);
+        log.info("Demande de réservation de {} place(s) pour le trajet {}.",
+                requestDTO.getNombrePlaces(), requestDTO.getTrajetId());
         Passager passager = trouverPassager(requestDTO.getPassagerId());
 
         Trajet trajet = trouverTrajet(requestDTO.getTrajetId());
@@ -246,4 +256,11 @@ public class ReservationServiceImpl implements ReservationService {
             throw new BusinessException("Il faut reserver au moins 1 place.");
         }
     }
+//        public Map<String, Long>  findTrajet(){
+//        return reservationRepository.findAll().stream()
+//                .filter(r-> r.getStatut() == StatutReservation.CONFIRMEE)
+//                .collect(Collectors.groupingBy(r->r.getTrajet().getId(),Collectors.counting()));
+//        }
+
+
 }

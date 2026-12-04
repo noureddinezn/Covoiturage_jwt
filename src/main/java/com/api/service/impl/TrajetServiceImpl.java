@@ -23,9 +23,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -187,17 +190,17 @@ public class TrajetServiceImpl implements TrajetService {
         if (arrets.size() < 2) {
             throw new BadRequestException("Il faut au moins deux points d'arret.");
         }
-        for (int i = 0; i < arrets.size(); i++) {
-            TrajetPointArretRequestDTO arret = arrets.get(i);
-            verifierArret(arret, i);
-
-            if (i > 0) {
-                TrajetPointArretRequestDTO precedent = arrets.get(i - 1);
-                verifierOrdrePassage(precedent, arret);
-            }
-        }
 
         TrajetPointArretRequestDTO premier = arrets.get(0);
+        verifierArret(premier, 0);
+
+        for (int position = 1; position < arrets.size(); position++) {
+            TrajetPointArretRequestDTO arret = arrets.get(position);
+            TrajetPointArretRequestDTO precedent = arrets.get(position - 1);
+            verifierArret(arret, position);
+            verifierOrdrePassage(precedent, arret);
+        }
+
         TrajetPointArretRequestDTO dernier = arrets.get(arrets.size() - 1);
         if (texteVide(requestDTO.getVilleDepart())) {
             requestDTO.setVilleDepart(premier.getVille());
@@ -211,16 +214,11 @@ public class TrajetServiceImpl implements TrajetService {
     }
 
     private void verifierArret(TrajetPointArretRequestDTO arret, int position) {
-        if (arret == null) {
-            throw new BadRequestException("Chaque arret doit avoir une ville, un ordre, une heure et un prix.");
-        }
-
-        boolean informationsManquantes = texteVide(arret.getVille())
+        if (arret == null
+                || texteVide(arret.getVille())
                 || arret.getOrdre() == null
                 || arret.getHeurePassage() == null
-                || arret.getPrixDepuisDepart() == null;
-
-        if (informationsManquantes) {
+                || arret.getPrixDepuisDepart() == null) {
             throw new BadRequestException("Chaque arret doit avoir une ville, un ordre, une heure et un prix.");
         }
         if (arret.getOrdre() != position) {
@@ -245,13 +243,17 @@ public class TrajetServiceImpl implements TrajetService {
     }
 
     private void verifierInformationsTrajet(TrajetRequestDTO requestDTO) {
+        LocalDateTime dateDepart = requestDTO.getDateDepart();
         if (texteVide(requestDTO.getVilleDepart())
                 || texteVide(requestDTO.getVilleArrivee())
-                || requestDTO.getDateDepart() == null) {
+                || dateDepart == null) {
             throw new BadRequestException("Les villes et la date de depart sont obligatoires sans arrets pour les deduire.");
         }
-        if (requestDTO.getDateDepart().isBefore(LocalDateTime.now())) {
+        if (dateDepart.isBefore(LocalDateTime.now())) {
             throw new BadRequestException("La date de depart doit etre dans le present ou le futur.");
         }
     }
+
+
+
 }

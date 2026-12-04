@@ -45,6 +45,14 @@ public class PointArretServiceImpl implements PointArretService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<PointArretResponseDTO> getAllPointsArret() {
+        return pointArretRepository.findAll().stream()
+                .map(mapper::toResponseDTO)
+                .toList();
+    }
+
+    @Override
     public List<PointArretResponseDTO> getPointsArretByTrajetId(Long trajetId) {
         if (!trajetRepository.existsById(trajetId)) {
             throw new ResourceNotFoundException("Trajet introuvable avec l'ID : " + trajetId);

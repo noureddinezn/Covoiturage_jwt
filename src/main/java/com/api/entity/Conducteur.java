@@ -2,6 +2,7 @@ package com.api.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import com.api.entity.Utilisateur;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,4 +42,16 @@ public class Conducteur {
     @OneToMany(mappedBy = "conducteur")
     @Builder.Default
     private List<Trajet> trajets = new ArrayList<>();
+
+    @OneToOne
+    @JoinColumn(name = "utilisateur_id", unique = true)
+    private Utilisateur utilisateur;
+
+    public Utilisateur getUtilisateur() {
+        return utilisateur;
+    }
+
+    public void setUtilisateur(Utilisateur utilisateur) {
+        this.utilisateur = utilisateur;
+    }
 }

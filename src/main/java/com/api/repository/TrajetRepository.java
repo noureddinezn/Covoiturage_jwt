@@ -23,4 +23,6 @@ public interface TrajetRepository extends JpaRepository<Trajet, Long> {
             """)
     List<Trajet> rechercherParSegment(@Param("villeDepart") String villeDepart,
                                      @Param("villeArrivee") String villeArrivee);
+
+
 }
