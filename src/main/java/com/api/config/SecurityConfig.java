@@ -1,6 +1,9 @@
 package com.api.config;
 
 import com.api.exception.ApiError;
+import com.api.repository.UtilisateurRepository;
+import com.api.security.JwtAuthenticationFilter;
+import com.api.security.JwtService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,6 +18,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -25,7 +29,9 @@ import java.time.LocalDateTime;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+                                                   JwtService jwtService, UtilisateurRepository utilisateurRepository)
+            throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -51,6 +57,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/reservations/**").hasRole("PASSAGER")
                         .anyRequest().authenticated()
                 )
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, utilisateurRepository),
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 
