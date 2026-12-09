@@ -40,4 +40,9 @@ public class Utilisateur {
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
 }
