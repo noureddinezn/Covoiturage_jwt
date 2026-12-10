@@ -127,6 +127,15 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void requiresRefreshTokenInRefreshRequest() throws Exception {
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
     void rejectsExpiredRefreshToken() throws Exception {
         Utilisateur utilisateur = saveUser(Role.PASSAGER);
         String expiredRawToken = "expired-refresh-token";
