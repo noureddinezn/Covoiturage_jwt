@@ -1,7 +1,9 @@
 package com.api.security;
 
 import com.api.entity.Utilisateur;
+import com.api.entity.RefreshToken;
 import com.api.enums.Role;
+import com.api.repository.RefreshTokenRepository;
 import com.api.repository.UtilisateurRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
@@ -21,7 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Date;
+import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -61,6 +66,9 @@ class JwtAuthenticationIntegrationTest {
     private UtilisateurRepository utilisateurRepository;
 
     @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -93,6 +101,18 @@ class JwtAuthenticationIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.path").value("/api/auth/login"));
+    }
+
+    @Test
+    void storesOnlyTheHashedRefreshToken() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+        String rawRefreshToken = loginAndReadRefreshToken();
+
+        RefreshToken storedToken = refreshTokenRepository.findAll().get(0);
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(rawRefreshToken, storedToken.getTokenHash());
+        org.junit.jupiter.api.Assertions.assertEquals(hashToken(rawRefreshToken), storedToken.getTokenHash());
+        org.junit.jupiter.api.Assertions.assertTrue(storedToken.getExpiresAt().isAfter(Instant.now()));
     }
 
     @Test
@@ -221,6 +241,12 @@ class JwtAuthenticationIntegrationTest {
                 .andReturn();
         return com.jayway.jsonpath.JsonPath.read(
                 result.getResponse().getContentAsString(), "$.refreshToken");
+    }
+
+    private String hashToken(String token) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(digest);
     }
 
     private String bearer(String token) {
