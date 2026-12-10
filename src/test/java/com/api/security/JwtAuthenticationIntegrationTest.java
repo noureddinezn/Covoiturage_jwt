@@ -3,6 +3,7 @@ package com.api.security;
 import com.api.entity.Utilisateur;
 import com.api.enums.Role;
 import com.api.repository.UtilisateurRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Encoders;
 import org.junit.jupiter.api.Test;
@@ -10,17 +11,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.util.Date;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,6 +59,83 @@ class JwtAuthenticationIntegrationTest {
 
     @Autowired
     private UtilisateurRepository utilisateurRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void loginReturnsAccessAndRefreshTokensForValidCredentials() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+
+        mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"login-test@example.com","password":"correct-password"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"));
+    }
+
+    @Test
+    void loginRejectsIncorrectPassword() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+
+        mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"login-test@example.com","password":"wrong-password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"));
+    }
+
+    @Test
+    void refreshRotatesTokenAndRejectsThePreviousToken() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+        String oldRefreshToken = loginAndReadRefreshToken();
+
+        MvcResult refreshResult = mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", oldRefreshToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andReturn();
+        String newRefreshToken = com.jayway.jsonpath.JsonPath.read(
+                refreshResult.getResponse().getContentAsString(), "$.refreshToken");
+        assertNotEquals(oldRefreshToken, newRefreshToken);
+
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", oldRefreshToken))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutRevokesRefreshToken() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+        String refreshToken = loginAndReadRefreshToken();
+
+        mvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", refreshToken))))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", refreshToken))))
+                .andExpect(status().isUnauthorized());
+    }
 
     @Test
     void acceptsValidTokenWithoutCreatingSession() throws Exception {
@@ -121,6 +205,22 @@ class JwtAuthenticationIntegrationTest {
 
     private Utilisateur saveUser(Role role) {
         return utilisateurRepository.saveAndFlush(new Utilisateur("jwt-test@example.com", "unused", role));
+    }
+
+    private void saveUserWithPassword(String email, String password) {
+        utilisateurRepository.saveAndFlush(new Utilisateur(email, passwordEncoder.encode(password), Role.PASSAGER));
+    }
+
+    private String loginAndReadRefreshToken() throws Exception {
+        MvcResult result = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"login-test@example.com","password":"correct-password"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        return com.jayway.jsonpath.JsonPath.read(
+                result.getResponse().getContentAsString(), "$.refreshToken");
     }
 
     private String bearer(String token) {

@@ -5,6 +5,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -38,6 +39,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ApiError> handleForbiddenException(ForbiddenException ex, WebRequest request) {
         return creerReponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({AuthenticationException.class, UnauthorizedException.class})
+    public ResponseEntity<ApiError> handleUnauthorized(Exception ex, WebRequest request) {
+        String message = ex instanceof UnauthorizedException
+                ? ex.getMessage()
+                : "Identifiants invalides.";
+        return creerReponse(HttpStatus.UNAUTHORIZED, message, request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
