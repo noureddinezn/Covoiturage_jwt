@@ -240,6 +240,21 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void logoutPersistsTheRevocationTimestamp() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+        String rawToken = loginAndReadRefreshToken();
+
+        mvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", rawToken))))
+                .andExpect(status().isNoContent());
+
+        RefreshToken storedToken = refreshTokenRepository.findAll().get(0);
+        org.junit.jupiter.api.Assertions.assertNotNull(storedToken.getRevokedAt());
+    }
+
+    @Test
     void acceptsValidTokenWithoutCreatingSession() throws Exception {
         String header = bearer(jwtService.generateAccessToken(saveUser(Role.CONDUCTEUR)));
 
