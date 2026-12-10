@@ -127,6 +127,23 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void rejectsExpiredRefreshToken() throws Exception {
+        Utilisateur utilisateur = saveUser(Role.PASSAGER);
+        String expiredRawToken = "expired-refresh-token";
+        RefreshToken expiredToken = new RefreshToken();
+        expiredToken.setUtilisateur(utilisateur);
+        expiredToken.setTokenHash(hashToken(expiredRawToken));
+        expiredToken.setExpiresAt(Instant.now().minusSeconds(1));
+        refreshTokenRepository.saveAndFlush(expiredToken);
+
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", expiredRawToken))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void refreshRotatesTokenAndRejectsThePreviousToken() throws Exception {
         saveUserWithPassword("login-test@example.com", "correct-password");
         String oldRefreshToken = loginAndReadRefreshToken();
