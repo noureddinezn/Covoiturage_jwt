@@ -2,9 +2,22 @@ package com.api.security;
 
 import com.api.entity.Utilisateur;
 import com.api.entity.RefreshToken;
+import com.api.entity.Conducteur;
+import com.api.entity.Passager;
+import com.api.entity.PointArret;
+import com.api.entity.Reservation;
+import com.api.entity.Trajet;
+import com.api.entity.Vehicule;
 import com.api.enums.Role;
+import com.api.enums.StatutReservation;
+import com.api.enums.StatutTrajet;
+import com.api.repository.ConducteurRepository;
+import com.api.repository.PassagerRepository;
+import com.api.repository.ReservationRepository;
 import com.api.repository.RefreshTokenRepository;
+import com.api.repository.TrajetRepository;
 import com.api.repository.UtilisateurRepository;
+import com.api.repository.VehiculeRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Encoders;
@@ -26,6 +39,7 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Date;
+import java.math.BigDecimal;
 import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -67,6 +81,21 @@ class JwtAuthenticationIntegrationTest {
 
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private ConducteurRepository conducteurRepository;
+
+    @Autowired
+    private PassagerRepository passagerRepository;
+
+    @Autowired
+    private TrajetRepository trajetRepository;
+
+    @Autowired
+    private ReservationRepository reservationRepository;
+
+    @Autowired
+    private VehiculeRepository vehiculeRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -329,8 +358,161 @@ class JwtAuthenticationIntegrationTest {
                 .andExpect(jsonPath("$.status").value(403));
     }
 
+    @Test
+    void deniesVehicleAccessWhenItBelongsToAnotherDriver() throws Exception {
+        Utilisateur ownerUser = saveUser("owner@example.com", Role.CONDUCTEUR);
+        Utilisateur otherUser = saveUser("other@example.com", Role.CONDUCTEUR);
+        Conducteur owner = saveConducteur(ownerUser, "owner");
+        Vehicule vehicule = vehiculeRepository.saveAndFlush(Vehicule.builder()
+                .marque("Dacia")
+                .modele("Logan")
+                .immatriculation("12345-A-6")
+                .couleur("Blanc")
+                .capacite(4)
+                .conducteur(owner)
+                .build());
+
+        mvc.perform(get(VEHICLES + "/" + vehicule.getId())
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(otherUser))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    @Test
+    void allowsDriverToReadTheirOwnVehicle() throws Exception {
+        Utilisateur ownerUser = saveUser("owner@example.com", Role.CONDUCTEUR);
+        Conducteur owner = saveConducteur(ownerUser, "owner");
+        Vehicule vehicule = vehiculeRepository.saveAndFlush(Vehicule.builder()
+                .marque("Dacia")
+                .modele("Logan")
+                .immatriculation("12345-A-6")
+                .couleur("Blanc")
+                .capacite(4)
+                .conducteur(owner)
+                .build());
+
+        mvc.perform(get(VEHICLES + "/" + vehicule.getId())
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(ownerUser))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void passengerCannotPublishATrip() throws Exception {
+        Utilisateur passenger = saveUser(Role.PASSAGER);
+
+        mvc.perform(post("/api/trajets")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(jwtService.generateAccessToken(passenger)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"conducteurId":1,"vehiculeId":1,"villeDepart":"Rabat",
+                                 "villeArrivee":"Casa","dateDepart":"2030-01-01T10:00:00",
+                                 "placesProposees":2}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void driverCannotCreateAReservation() throws Exception {
+        Utilisateur driver = saveUser(Role.CONDUCTEUR);
+
+        mvc.perform(post("/api/reservations")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(jwtService.generateAccessToken(driver)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"passagerId":1,"trajetId":1,"pointMonteeId":1,
+                                 "pointDescenteId":2,"nombrePlaces":1}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void passengerCannotReadAnotherPassengersReservation() throws Exception {
+        Utilisateur ownerUser = saveUser("owner@example.com", Role.PASSAGER);
+        Utilisateur otherUser = saveUser("other@example.com", Role.PASSAGER);
+        Passager owner = savePassager(ownerUser, "owner");
+        Conducteur driver = saveConducteur(saveUser("driver@example.com", Role.CONDUCTEUR), "driver");
+        Vehicule vehicule = vehiculeRepository.saveAndFlush(Vehicule.builder()
+                .marque("Dacia")
+                .modele("Logan")
+                .immatriculation("12345-A-6")
+                .couleur("Blanc")
+                .capacite(4)
+                .conducteur(driver)
+                .build());
+        Trajet trajet = Trajet.builder()
+                .conducteur(driver)
+                .vehicule(vehicule)
+                .villeDepart("Rabat")
+                .villeArrivee("Casa")
+                .dateDepart(Instant.now().plusSeconds(86_400).atZone(java.time.ZoneOffset.UTC).toLocalDateTime())
+                .placesProposees(2)
+                .statut(StatutTrajet.PUBLIE)
+                .build();
+        PointArret depart = PointArret.builder()
+                .ville("Rabat")
+                .ordre(0)
+                .heurePassage(trajet.getDateDepart())
+                .prixDepuisDepart(BigDecimal.ZERO)
+                .build();
+        PointArret arrivee = PointArret.builder()
+                .ville("Casa")
+                .ordre(1)
+                .heurePassage(trajet.getDateDepart().plusHours(2))
+                .prixDepuisDepart(new BigDecimal("50.00"))
+                .build();
+        trajet.addPointArret(depart);
+        trajet.addPointArret(arrivee);
+        trajet = trajetRepository.saveAndFlush(trajet);
+        Reservation reservation = Reservation.builder()
+                .passager(owner)
+                .trajet(trajet)
+                .pointMontee(depart)
+                .pointDescente(arrivee)
+                .nombrePlaces(1)
+                .montantTotal(new BigDecimal("50.00"))
+                .dateReservation(java.time.LocalDateTime.now())
+                .statut(StatutReservation.CONFIRMEE)
+                .build();
+        reservation = reservationRepository.saveAndFlush(reservation);
+
+        mvc.perform(get("/api/reservations/" + reservation.getId())
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(otherUser))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
     private Utilisateur saveUser(Role role) {
-        return utilisateurRepository.saveAndFlush(new Utilisateur("jwt-test@example.com", "unused", role));
+        return saveUser("jwt-test@example.com", role);
+    }
+
+    private Utilisateur saveUser(String email, Role role) {
+        return utilisateurRepository.saveAndFlush(new Utilisateur(email, "unused", role));
+    }
+
+    private Conducteur saveConducteur(Utilisateur utilisateur, String prefix) {
+        Conducteur conducteur = Conducteur.builder()
+                .nom("Conducteur")
+                .prenom(prefix)
+                .email(prefix + "@example.com")
+                .telephone("0600000001")
+                .numeroPermis("PERMIS-" + prefix)
+                .utilisateur(utilisateur)
+                .build();
+        return conducteurRepository.saveAndFlush(conducteur);
+    }
+
+    private Passager savePassager(Utilisateur utilisateur, String prefix) {
+        Passager passager = Passager.builder()
+                .nom("Passager")
+                .prenom(prefix)
+                .email(prefix + "@example.com")
+                .telephone("0600000002")
+                .utilisateur(utilisateur)
+                .build();
+        return passagerRepository.saveAndFlush(passager);
     }
 
     private void saveUserWithPassword(String email, String password) {

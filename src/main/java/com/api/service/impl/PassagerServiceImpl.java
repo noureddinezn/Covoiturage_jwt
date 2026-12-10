@@ -7,6 +7,8 @@ import com.api.exception.BusinessException;
 import com.api.exception.ResourceNotFoundException;
 import com.api.mapper.PassagerMapper;
 import com.api.repository.PassagerRepository;
+import com.api.repository.UtilisateurRepository;
+import com.api.security.CurrentUserId;
 import com.api.service.PassagerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,7 @@ public class PassagerServiceImpl implements PassagerService {
 
     private final PassagerRepository repository;
     private final PassagerMapper mapper;
+    private final UtilisateurRepository utilisateurRepository;
 
     @Override
     @Transactional
@@ -30,6 +33,14 @@ public class PassagerServiceImpl implements PassagerService {
         }
 
         Passager passager = mapper.toEntity(requestDTO);
+        Long userId = CurrentUserId.getOrNull();
+        if (userId != null) {
+            if (repository.existsByUtilisateur_Id(userId)) {
+                throw new BusinessException("Un profil passager existe deja pour cet utilisateur.");
+            }
+            passager.setUtilisateur(utilisateurRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable.")));
+        }
         Passager savedPassager = repository.save(passager);
         return mapper.toResponseDTO(savedPassager);
     }

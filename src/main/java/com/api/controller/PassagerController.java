@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +23,7 @@ public class PassagerController {
     private final PassagerService service;
 
     @PostMapping
+    @PreAuthorize("hasRole('PASSAGER')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un passager")
     public ResponseEntity<PassagerResponseDTO> createPassager(@Valid @RequestBody PassagerRequestDTO requestDTO) {
@@ -29,6 +31,7 @@ public class PassagerController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@ownership.ownsPassager(#p0)")
     @Operation(summary = "Consulter un passager par son ID")
     public ResponseEntity<PassagerResponseDTO> getPassager(@PathVariable Long id) {
         return ResponseEntity.ok(service.getPassagerById(id));
@@ -41,12 +44,14 @@ public class PassagerController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@ownership.ownsPassager(#p0)")
     @Operation(summary = "Modifier un passager")
     public ResponseEntity<PassagerResponseDTO> updatePassager(@PathVariable Long id, @Valid @RequestBody PassagerRequestDTO requestDTO) {
         return ResponseEntity.ok(service.updatePassager(id, requestDTO));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@ownership.ownsPassager(#p0)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un passager")
     public ResponseEntity<Void> deletePassager(@PathVariable Long id) {

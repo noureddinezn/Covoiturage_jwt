@@ -13,6 +13,7 @@ import com.api.repository.PassagerRepository;
 import com.api.repository.PointArretRepository;
 import com.api.repository.ReservationRepository;
 import com.api.repository.TrajetRepository;
+import com.api.security.CurrentUserId;
 import com.api.service.ReservationService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -96,7 +97,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public List<ReservationResponseDTO> getAllReservations() {
-        return reservationRepository.findAll().stream()
+        Long userId = CurrentUserId.getOrNull();
+        if (userId == null) {
+            return List.of();
+        }
+        return reservationRepository.findAllByPassager_Utilisateur_IdOrTrajet_Conducteur_Utilisateur_Id(
+                        userId, userId).stream()
                 .map(mapper::toResponseDTO)
                 .toList();
     }

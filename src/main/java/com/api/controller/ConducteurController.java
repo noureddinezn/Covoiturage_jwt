@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +23,7 @@ public class ConducteurController {
     private final ConducteurService service;
 
     @PostMapping
+    @PreAuthorize("hasRole('CONDUCTEUR')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un conducteur")
     public ResponseEntity<ConducteurResponseDTO> createConducteur(@Valid @RequestBody ConducteurRequestDTO requestDTO) {
@@ -29,6 +31,7 @@ public class ConducteurController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@ownership.ownsConducteur(#p0)")
     @Operation(summary = "Consulter un conducteur par son ID")
     public ResponseEntity<ConducteurResponseDTO> getConducteur(@PathVariable Long id) {
         return ResponseEntity.ok(service.getConducteurById(id));
@@ -40,12 +43,14 @@ public class ConducteurController {
         return ResponseEntity.ok(service.getAllConducteurs());
     }
     @PutMapping("/{id}")
+    @PreAuthorize("@ownership.ownsConducteur(#p0)")
     @Operation(summary = "Modifier un conducteur")
     public ResponseEntity<ConducteurResponseDTO> updateConducteur(@PathVariable Long id, @Valid @RequestBody ConducteurRequestDTO requestDTO) {
         return ResponseEntity.ok(service.updateConducteur(id, requestDTO));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@ownership.ownsConducteur(#p0)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un conducteur")
     public ResponseEntity<Void> deleteConducteur(@PathVariable Long id) {

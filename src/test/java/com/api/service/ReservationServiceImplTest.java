@@ -322,9 +322,21 @@ class ReservationServiceImplTest {
 
     @Test
     void getAllReservations_MapsResults() {
-        when(reservationRepository.findAll()).thenReturn(List.of(reservation));
+        org.springframework.security.core.context.SecurityContext context =
+                org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+                .authenticated(1L, null, List.of(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_PASSAGER"))));
+        org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+        when(reservationRepository.findAllByPassager_Utilisateur_IdOrTrajet_Conducteur_Utilisateur_Id(1L, 1L))
+                .thenReturn(List.of(reservation));
         when(mapper.toResponseDTO(reservation)).thenReturn(responseDTO);
-        assertEquals(List.of(responseDTO), service.getAllReservations());
+
+        try {
+            assertEquals(List.of(responseDTO), service.getAllReservations());
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
     }
 
     @Test
