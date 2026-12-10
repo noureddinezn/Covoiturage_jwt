@@ -7,6 +7,8 @@ import com.api.exception.BusinessException;
 import com.api.exception.ResourceNotFoundException;
 import com.api.mapper.ConducteurMapper;
 import com.api.repository.ConducteurRepository;
+import com.api.repository.UtilisateurRepository;
+import com.api.security.CurrentUserId;
 import com.api.service.ConducteurService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,7 @@ public class ConducteurServiceImpl implements ConducteurService {
 
     private final ConducteurRepository repository;
     private final ConducteurMapper mapper;
+    private final UtilisateurRepository utilisateurRepository;
 
     @Override
     @Transactional
@@ -37,6 +40,14 @@ public class ConducteurServiceImpl implements ConducteurService {
         }
 
         Conducteur conducteur = mapper.toEntity(requestDTO);
+        Long userId = CurrentUserId.getOrNull();
+        if (userId != null) {
+            if (repository.existsByUtilisateur_Id(userId)) {
+                throw new BusinessException("Un profil conducteur existe deja pour cet utilisateur.");
+            }
+            conducteur.setUtilisateur(utilisateurRepository.findById(userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable.")));
+        }
         Conducteur savedConducteur = repository.save(conducteur);
 
         return mapper.toResponseDTO(savedConducteur);

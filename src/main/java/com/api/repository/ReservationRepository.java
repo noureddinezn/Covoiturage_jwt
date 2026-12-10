@@ -17,7 +17,9 @@ import java.util.List;
 @Repository
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
     boolean existsByPassagerIdAndTrajetIdAndStatut(Long passagerId, Long trajetId, StatutReservation statut);
-
+    boolean existsByIdAndPassager_Utilisateur_Id(Long id, Long utilisateurId);
+    boolean existsByIdAndTrajet_Conducteur_Utilisateur_Id(Long id, Long utilisateurId);
+    List<Reservation> findAllByPassager_Utilisateur_IdOrTrajet_Conducteur_Utilisateur_Id(
+            Long passagerUtilisateurId, Long conducteurUtilisateurId);
 
 }
-

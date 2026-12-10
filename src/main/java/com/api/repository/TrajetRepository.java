@@ -11,6 +11,8 @@ import java.util.List;
 @Repository
 public interface TrajetRepository extends JpaRepository<Trajet, Long> {
 
+    boolean existsByIdAndConducteur_Utilisateur_Id(Long id, Long utilisateurId);
+
     @Query("""
             SELECT DISTINCT trajet
             FROM Trajet trajet

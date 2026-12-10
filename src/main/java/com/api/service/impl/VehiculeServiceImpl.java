@@ -9,6 +9,7 @@ import com.api.exception.ResourceNotFoundException;
 import com.api.mapper.VehiculeMapper;
 import com.api.repository.ConducteurRepository;
 import com.api.repository.VehiculeRepository;
+import com.api.security.CurrentUserId;
 import com.api.service.VehiculeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -51,7 +52,11 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     @Override
     public List<VehiculeResponseDTO> getAllVehicules() {
-        return vehiculeRepository.findAll().stream()
+        Long userId = CurrentUserId.getOrNull();
+        if (userId == null) {
+            return List.of();
+        }
+        return vehiculeRepository.findAllByConducteur_Utilisateur_Id(userId).stream()
                 .map(mapper::toResponseDTO)
                 .collect(Collectors.toList());
     }
