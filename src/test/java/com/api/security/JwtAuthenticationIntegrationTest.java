@@ -195,6 +195,22 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void rotationRevokesTheStoredTokenAndPersistsTheReplacement() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+        String oldRawToken = loginAndReadRefreshToken();
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", oldRawToken))))
+                .andExpect(status().isOk());
+
+        java.util.List<RefreshToken> storedTokens = refreshTokenRepository.findAll();
+        org.junit.jupiter.api.Assertions.assertEquals(2, storedTokens.size());
+        org.junit.jupiter.api.Assertions.assertNotNull(storedTokens.get(0).getRevokedAt());
+        org.junit.jupiter.api.Assertions.assertNull(storedTokens.get(1).getRevokedAt());
+    }
+
+    @Test
     void logoutRevokesRefreshToken() throws Exception {
         saveUserWithPassword("login-test@example.com", "correct-password");
         String refreshToken = loginAndReadRefreshToken();
