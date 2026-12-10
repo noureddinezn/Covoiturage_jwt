@@ -144,6 +144,25 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void rejectsRefreshTokenWhenAccountIsDisabled() throws Exception {
+        Utilisateur utilisateur = saveUser(Role.PASSAGER);
+        String rawToken = "disabled-user-refresh-token";
+        RefreshToken storedToken = new RefreshToken();
+        storedToken.setUtilisateur(utilisateur);
+        storedToken.setTokenHash(hashToken(rawToken));
+        storedToken.setExpiresAt(Instant.now().plusSeconds(3600));
+        refreshTokenRepository.saveAndFlush(storedToken);
+        utilisateur.setEnabled(false);
+        utilisateurRepository.saveAndFlush(utilisateur);
+
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", rawToken))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void refreshRotatesTokenAndRejectsThePreviousToken() throws Exception {
         saveUserWithPassword("login-test@example.com", "correct-password");
         String oldRefreshToken = loginAndReadRefreshToken();
