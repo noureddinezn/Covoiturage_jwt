@@ -211,6 +211,16 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void eachLoginCreatesAnIndependentRefreshToken() throws Exception {
+        saveUserWithPassword("login-test@example.com", "correct-password");
+        String firstToken = loginAndReadRefreshToken();
+        String secondToken = loginAndReadRefreshToken();
+
+        org.junit.jupiter.api.Assertions.assertNotEquals(firstToken, secondToken);
+        org.junit.jupiter.api.Assertions.assertEquals(2, refreshTokenRepository.count());
+    }
+
+    @Test
     void logoutRevokesRefreshToken() throws Exception {
         saveUserWithPassword("login-test@example.com", "correct-password");
         String refreshToken = loginAndReadRefreshToken();
