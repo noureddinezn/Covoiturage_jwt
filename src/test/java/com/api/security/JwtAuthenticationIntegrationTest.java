@@ -116,6 +116,17 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void rejectsUnknownRefreshToken() throws Exception {
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", "unknown-refresh-token"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.path").value("/api/auth/refresh"));
+    }
+
+    @Test
     void refreshRotatesTokenAndRejectsThePreviousToken() throws Exception {
         saveUserWithPassword("login-test@example.com", "correct-password");
         String oldRefreshToken = loginAndReadRefreshToken();
