@@ -163,6 +163,15 @@ class JwtAuthenticationIntegrationTest {
     }
 
     @Test
+    void logoutOfUnknownRefreshTokenIsIdempotent() throws Exception {
+        mvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", "unknown-refresh-token"))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void refreshRotatesTokenAndRejectsThePreviousToken() throws Exception {
         saveUserWithPassword("login-test@example.com", "correct-password");
         String oldRefreshToken = loginAndReadRefreshToken();
