@@ -47,7 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             return Optional.of(Long.valueOf(jwtService.parseAccessToken(token).getSubject()));
         } catch (JwtException | IllegalArgumentException exception) {
-            // Continue anonymously so Spring Security can enforce the route's access rules.
+
             return Optional.empty();
         }
     }

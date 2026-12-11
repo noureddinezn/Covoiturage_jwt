@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -33,6 +34,7 @@ public class JwtService {
         Instant issuedAt = Instant.now();
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
                 .claim("role", utilisateur.getRole().name())
                 .issuedAt(Date.from(issuedAt))
