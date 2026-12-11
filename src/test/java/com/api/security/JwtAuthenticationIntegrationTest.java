@@ -19,9 +19,11 @@ import com.api.repository.TrajetRepository;
 import com.api.repository.UtilisateurRepository;
 import com.api.repository.VehiculeRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Encoders;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,14 +38,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Date;
 import java.math.BigDecimal;
 import java.util.HexFormat;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -103,14 +112,84 @@ class JwtAuthenticationIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private Utilisateur conducteurAUser;
+    private Utilisateur conducteurBUser;
+    private Utilisateur passagerAUser;
+    private Utilisateur passagerBUser;
+    private Conducteur conducteurA;
+    private Conducteur conducteurB;
+    private Passager passagerA;
+    private Passager passagerB;
+    private Vehicule vehiculeA;
+    private Trajet trajetA;
+    private Reservation reservationA;
+    private PointArret departA;
+    private PointArret arriveeA;
+
+    @BeforeEach
+    void setUpSecurityFixtures() {
+        conducteurAUser = saveUserWithPassword("conducteur.a@example.com", "DriverA123!", Role.CONDUCTEUR);
+        conducteurBUser = saveUserWithPassword("conducteur.b@example.com", "DriverB123!", Role.CONDUCTEUR);
+        passagerAUser = saveUserWithPassword("passager.a@example.com", "PassengerA123!", Role.PASSAGER);
+        passagerBUser = saveUserWithPassword("passager.b@example.com", "PassengerB123!", Role.PASSAGER);
+
+        conducteurA = saveConducteur(conducteurAUser, "conducteur-a");
+        conducteurB = saveConducteur(conducteurBUser, "conducteur-b");
+        passagerA = savePassager(passagerAUser, "passager-a");
+        passagerB = savePassager(passagerBUser, "passager-b");
+
+        vehiculeA = vehiculeRepository.saveAndFlush(Vehicule.builder()
+                .marque("Dacia")
+                .modele("Logan")
+                .immatriculation("TEST-A-123")
+                .couleur("Blanc")
+                .capacite(4)
+                .conducteur(conducteurA)
+                .build());
+
+        trajetA = Trajet.builder()
+                .conducteur(conducteurA)
+                .vehicule(vehiculeA)
+                .villeDepart("Rabat")
+                .villeArrivee("Casablanca")
+                .dateDepart(LocalDateTime.now().plusDays(3))
+                .placesProposees(4)
+                .statut(StatutTrajet.PUBLIE)
+                .build();
+        departA = PointArret.builder()
+                .ville("Rabat")
+                .ordre(0)
+                .heurePassage(trajetA.getDateDepart())
+                .prixDepuisDepart(BigDecimal.ZERO)
+                .build();
+        arriveeA = PointArret.builder()
+                .ville("Casablanca")
+                .ordre(1)
+                .heurePassage(trajetA.getDateDepart().plusHours(2))
+                .prixDepuisDepart(new BigDecimal("80.00"))
+                .build();
+        trajetA.addPointArret(departA);
+        trajetA.addPointArret(arriveeA);
+        trajetA = trajetRepository.saveAndFlush(trajetA);
+
+        reservationA = reservationRepository.saveAndFlush(Reservation.builder()
+                .passager(passagerA)
+                .trajet(trajetA)
+                .pointMontee(departA)
+                .pointDescente(arriveeA)
+                .nombrePlaces(1)
+                .montantTotal(new BigDecimal("80.00"))
+                .dateReservation(LocalDateTime.now())
+                .statut(StatutReservation.CONFIRMEE)
+                .build());
+    }
+
     @Test
     void loginReturnsAccessAndRefreshTokensForValidCredentials() throws Exception {
-        saveUserWithPassword("login-test@example.com", "correct-password");
-
         mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"login-test@example.com","password":"correct-password"}
+                                {"email":"passager.a@example.com","password":"PassengerA123!"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
@@ -120,16 +199,13 @@ class JwtAuthenticationIntegrationTest {
 
     @Test
     void loginRejectsIncorrectPassword() throws Exception {
-        saveUserWithPassword("login-test@example.com", "correct-password");
-
         mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"login-test@example.com","password":"wrong-password"}
+                                {"email":"passager.a@example.com","password":"wrong-password"}
                                 """))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.path").value("/api/auth/login"));
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/login"));
     }
 
     @Test
@@ -151,8 +227,7 @@ class JwtAuthenticationIntegrationTest {
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("refreshToken", "unknown-refresh-token"))))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.path").value("/api/auth/refresh"));
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/refresh"));
     }
 
     @Test
@@ -178,7 +253,8 @@ class JwtAuthenticationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("refreshToken", expiredRawToken))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/refresh"));
     }
 
     @Test
@@ -197,7 +273,8 @@ class JwtAuthenticationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("refreshToken", rawToken))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/refresh"));
     }
 
     @Test
@@ -229,7 +306,159 @@ class JwtAuthenticationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("refreshToken", oldRefreshToken))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/refresh"));
+    }
+
+    @Test
+    void protectedTripsEndpointAcceptsValidAccessToken() throws Exception {
+        mvc.perform(get("/api/trajets")
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(passagerAUser))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void protectedTripsEndpointRejectsMissingAccessToken() throws Exception {
+        mvc.perform(get("/api/trajets"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/trajets"));
+    }
+
+    @Test
+    void protectedTripsEndpointRejectsExpiredAccessToken() throws Exception {
+        Instant now = Instant.now();
+        String expiredToken = Jwts.builder()
+                .subject(passagerAUser.getId().toString())
+                .claim("role", Role.PASSAGER.name())
+                .issuedAt(Date.from(now.minusSeconds(120)))
+                .expiration(Date.from(now.minusSeconds(60)))
+                .signWith(SIGNING_KEY)
+                .compact();
+
+        mvc.perform(get("/api/trajets")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(expiredToken)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/trajets"));
+    }
+
+    @Test
+    void validRefreshTokenRotatesAndRevokesTheOldToken() throws Exception {
+        MvcResult loginResult = login("passager.a@example.com", "PassengerA123!");
+        JsonNode loginBody = objectMapper.readTree(loginResult.getResponse().getContentAsString());
+        String oldAccessToken = loginBody.get("accessToken").asText();
+        String oldRefreshToken = loginBody.get("refreshToken").asText();
+
+        MvcResult refreshResult = mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", oldRefreshToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+
+        String newAccessToken = objectMapper.readTree(refreshResult.getResponse().getContentAsString())
+                .get("accessToken").asText();
+        String newRefreshToken = objectMapper.readTree(refreshResult.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+        assertNotEquals(oldRefreshToken, newRefreshToken);
+        assertNotEquals(oldAccessToken, newAccessToken);
+
+        String oldHash = hashToken(oldRefreshToken);
+        RefreshToken oldToken = refreshTokenRepository.findAll().stream()
+                .filter(token -> token.getTokenHash().equals(oldHash))
+                .findFirst().orElseThrow();
+        assertNotNull(oldToken.getRevokedAt());
+    }
+
+    @Test
+    void revokedRefreshTokenIsRejectedWithStandardUnauthorizedBody() throws Exception {
+        String oldRefreshToken = loginAndReadRefreshToken(
+                "passager.a@example.com", "PassengerA123!");
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", oldRefreshToken))))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("refreshToken", oldRefreshToken))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/refresh"));
+    }
+
+    @Test
+    void passengerCannotPublishTripAndGetsStandardForbiddenBody() throws Exception {
+        String request = objectMapper.writeValueAsString(java.util.Map.of(
+                "conducteurId", conducteurA.getId(),
+                "vehiculeId", vehiculeA.getId(),
+                "villeDepart", "Rabat",
+                "villeArrivee", "Fes",
+                "dateDepart", LocalDateTime.now().plusDays(5).toString(),
+                "placesProposees", 2
+        ));
+
+        mvc.perform(post("/api/trajets")
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(passagerAUser)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", "/api/trajets"));
+    }
+
+    @Test
+    void driverCannotBookASeatAndGetsStandardForbiddenBody() throws Exception {
+        String request = objectMapper.writeValueAsString(java.util.Map.of(
+                "passagerId", passagerA.getId(),
+                "trajetId", trajetA.getId(),
+                "pointMonteeId", departA.getId(),
+                "pointDescenteId", arriveeA.getId(),
+                "nombrePlaces", 1
+        ));
+
+        mvc.perform(post("/api/reservations")
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(conducteurAUser)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", "/api/reservations"));
+    }
+
+    @Test
+    void passengerCannotReadAnotherPassengersReservation() throws Exception {
+        mvc.perform(get("/api/reservations/" + reservationA.getId())
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(passagerBUser))))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN",
+                        "/api/reservations/" + reservationA.getId()));
+    }
+
+    @Test
+    void driverCannotUpdateAnotherDriversVehicle() throws Exception {
+        String request = objectMapper.writeValueAsString(java.util.Map.of(
+                "marque", "Dacia",
+                "modele", "Logan",
+                "immatriculation", "UPDATED-A-123",
+                "couleur", "Noir",
+                "capacite", 4,
+                "conducteurId", conducteurA.getId()
+        ));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put(VEHICLES + "/" + vehiculeA.getId())
+                        .header(HttpHeaders.AUTHORIZATION,
+                                bearer(jwtService.generateAccessToken(conducteurBUser)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN",
+                        VEHICLES + "/" + vehiculeA.getId()));
     }
 
     @Test
@@ -274,7 +503,8 @@ class JwtAuthenticationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 java.util.Map.of("refreshToken", refreshToken))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", "/api/auth/refresh"));
     }
 
     @Test
@@ -302,21 +532,23 @@ class JwtAuthenticationIntegrationTest {
         mvc.perform(get("/").header(HttpHeaders.AUTHORIZATION, header))
                 .andExpect(status().isOk())
                 .andExpect(result -> assertNull(result.getRequest().getSession(false)));
-        mvc.perform(get(VEHICLES)).andExpect(status().isUnauthorized());
+        mvc.perform(get(VEHICLES))
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", VEHICLES));
     }
 
     @Test
     void rejectsMissingToken() throws Exception {
         mvc.perform(get(VEHICLES))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.path").value(VEHICLES));
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", VEHICLES));
     }
 
     @Test
     void rejectsInvalidToken() throws Exception {
         mvc.perform(get(VEHICLES).header(HttpHeaders.AUTHORIZATION, bearer("invalid-token")))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", VEHICLES));
     }
 
     @Test
@@ -332,7 +564,8 @@ class JwtAuthenticationIntegrationTest {
                 .compact();
 
         mvc.perform(get(VEHICLES).header(HttpHeaders.AUTHORIZATION, bearer(token)))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", VEHICLES));
     }
 
     @Test
@@ -343,7 +576,8 @@ class JwtAuthenticationIntegrationTest {
         utilisateurRepository.saveAndFlush(utilisateur);
 
         mvc.perform(get(VEHICLES).header(HttpHeaders.AUTHORIZATION, bearer(token)))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", VEHICLES));
     }
 
     @Test
@@ -355,7 +589,7 @@ class JwtAuthenticationIntegrationTest {
 
         mvc.perform(get(VEHICLES).header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.status").value(403));
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", VEHICLES));
     }
 
     @Test
@@ -376,7 +610,8 @@ class JwtAuthenticationIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION,
                                 bearer(jwtService.generateAccessToken(otherUser))))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.status").value(403));
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN",
+                        VEHICLES + "/" + vehicule.getId()));
     }
 
     @Test
@@ -410,7 +645,8 @@ class JwtAuthenticationIntegrationTest {
                                  "villeArrivee":"Casa","dateDepart":"2030-01-01T10:00:00",
                                  "placesProposees":2}
                                 """))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", "/api/trajets"));
     }
 
     @Test
@@ -424,11 +660,12 @@ class JwtAuthenticationIntegrationTest {
                                 {"passagerId":1,"trajetId":1,"pointMonteeId":1,
                                  "pointDescenteId":2,"nombrePlaces":1}
                                 """))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", "/api/reservations"));
     }
 
     @Test
-    void passengerCannotReadAnotherPassengersReservation() throws Exception {
+    void passengerCannotReadReservationInSeparateLegacyFixture() throws Exception {
         Utilisateur ownerUser = saveUser("owner@example.com", Role.PASSAGER);
         Utilisateur otherUser = saveUser("other@example.com", Role.PASSAGER);
         Passager owner = savePassager(ownerUser, "owner");
@@ -476,12 +713,14 @@ class JwtAuthenticationIntegrationTest {
                 .statut(StatutReservation.CONFIRMEE)
                 .build();
         reservation = reservationRepository.saveAndFlush(reservation);
+        Long reservationId = reservation.getId();
 
-        mvc.perform(get("/api/reservations/" + reservation.getId())
+        mvc.perform(get("/api/reservations/" + reservationId)
                         .header(HttpHeaders.AUTHORIZATION,
                                 bearer(jwtService.generateAccessToken(otherUser))))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.status").value(403));
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN",
+                        "/api/reservations/" + reservationId));
     }
 
     private Utilisateur saveUser(Role role) {
@@ -493,11 +732,12 @@ class JwtAuthenticationIntegrationTest {
     }
 
     private Conducteur saveConducteur(Utilisateur utilisateur, String prefix) {
+        String telephone = String.format("060000%04d", conducteurRepository.count() + 1);
         Conducteur conducteur = Conducteur.builder()
                 .nom("Conducteur")
                 .prenom(prefix)
                 .email(prefix + "@example.com")
-                .telephone("0600000001")
+                .telephone(telephone)
                 .numeroPermis("PERMIS-" + prefix)
                 .utilisateur(utilisateur)
                 .build();
@@ -515,20 +755,46 @@ class JwtAuthenticationIntegrationTest {
         return passagerRepository.saveAndFlush(passager);
     }
 
-    private void saveUserWithPassword(String email, String password) {
-        utilisateurRepository.saveAndFlush(new Utilisateur(email, passwordEncoder.encode(password), Role.PASSAGER));
+    private Utilisateur saveUserWithPassword(String email, String password) {
+        return saveUserWithPassword(email, password, Role.PASSAGER);
+    }
+
+    private Utilisateur saveUserWithPassword(String email, String password, Role role) {
+        return utilisateurRepository.saveAndFlush(
+                new Utilisateur(email, passwordEncoder.encode(password), role));
+    }
+
+    private MvcResult login(String email, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                java.util.Map.of("email", email, "password", password))))
+                .andExpect(status().isOk())
+                .andReturn();
     }
 
     private String loginAndReadRefreshToken() throws Exception {
-        MvcResult result = mvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"login-test@example.com","password":"correct-password"}
-                                """))
-                .andExpect(status().isOk())
-                .andReturn();
-        return com.jayway.jsonpath.JsonPath.read(
-                result.getResponse().getContentAsString(), "$.refreshToken");
+        return loginAndReadRefreshToken("login-test@example.com", "correct-password");
+    }
+
+    private String loginAndReadRefreshToken(String email, String password) throws Exception {
+        MvcResult result = login(email, password);
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+    }
+
+    private void assertSecurityError(MvcResult result, int code, String type, String chemin) throws Exception {
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        Set<String> fields = new HashSet<>();
+        Iterator<String> names = body.fieldNames();
+        names.forEachRemaining(fields::add);
+
+        assertEquals(Set.of("timestamp", "code", "type", "message", "chemin"), fields);
+        assertTrue(body.get("timestamp").isTextual() && !body.get("timestamp").asText().isBlank());
+        assertEquals(code, body.get("code").asInt());
+        assertEquals(type, body.get("type").asText());
+        assertTrue(body.get("message").isTextual() && !body.get("message").asText().isBlank());
+        assertEquals(chemin, body.get("chemin").asText());
     }
 
     private String hashToken(String token) throws Exception {

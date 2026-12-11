@@ -1,6 +1,6 @@
 package com.api.config;
 
-import com.api.exception.ApiError;
+import com.api.exception.SecurityApiError;
 import com.api.repository.UtilisateurRepository;
 import com.api.security.JwtAuthenticationFilter;
 import com.api.security.JwtService;
@@ -41,10 +41,10 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, exception) ->
-                                writeError(response, objectMapper, HttpStatus.UNAUTHORIZED,
+                                writeSecurityError(response, objectMapper, HttpStatus.UNAUTHORIZED,
                                         "Authentification requise.", request.getRequestURI()))
                         .accessDeniedHandler((request, response, exception) ->
-                                writeError(response, objectMapper, HttpStatus.FORBIDDEN,
+                                writeSecurityError(response, objectMapper, HttpStatus.FORBIDDEN,
                                         "Accès interdit.", request.getRequestURI()))
                 )
                 .authorizeHttpRequests(auth -> auth
@@ -62,11 +62,11 @@ public class SecurityConfig {
                 .build();
     }
 
-    private void writeError(HttpServletResponse response, ObjectMapper objectMapper, HttpStatus status,
-                            String message, String path) throws IOException {
+    private void writeSecurityError(HttpServletResponse response, ObjectMapper objectMapper, HttpStatus status,
+                                    String message, String path) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getOutputStream(),
-                new ApiError(LocalDateTime.now(), status.value(), status.getReasonPhrase(), message, path));
+                new SecurityApiError(LocalDateTime.now(), status.value(), status.name(), message, path));
     }
 }

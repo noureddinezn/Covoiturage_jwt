@@ -39,8 +39,11 @@ class TrajetControllerTest {
         when(service.saveTrajet(any())).thenThrow(new ForbiddenException("Vehicule non autorise"));
         mvc.perform(post("/api/trajets").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.status").value(403))
-                .andExpect(jsonPath("$.error").value("Forbidden"));
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.code").value(403))
+                .andExpect(jsonPath("$.type").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("Vehicule non autorise"))
+                .andExpect(jsonPath("$.chemin").value("/api/trajets"));
     }
 
     @Test

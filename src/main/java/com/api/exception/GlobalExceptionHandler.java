@@ -38,21 +38,21 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ForbiddenException.class)
-    public ResponseEntity<ApiError> handleForbiddenException(ForbiddenException ex, WebRequest request) {
-        return creerReponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    public ResponseEntity<SecurityApiError> handleForbiddenException(ForbiddenException ex, WebRequest request) {
+        return creerSecurityReponse(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
     @ExceptionHandler({AuthenticationException.class, UnauthorizedException.class})
-    public ResponseEntity<ApiError> handleUnauthorized(Exception ex, WebRequest request) {
+    public ResponseEntity<SecurityApiError> handleUnauthorized(Exception ex, WebRequest request) {
         String message = ex instanceof UnauthorizedException
                 ? ex.getMessage()
                 : "Identifiants invalides.";
-        return creerReponse(HttpStatus.UNAUTHORIZED, message, request);
+        return creerSecurityReponse(HttpStatus.UNAUTHORIZED, message, request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
-        return creerReponse(HttpStatus.FORBIDDEN, "Accès interdit.", request);
+    public ResponseEntity<SecurityApiError> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
+        return creerSecurityReponse(HttpStatus.FORBIDDEN, "Accès interdit.", request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -91,6 +91,19 @@ public class GlobalExceptionHandler {
                 chemin
         );
 
+        return new ResponseEntity<>(erreur, statut);
+    }
+
+    private ResponseEntity<SecurityApiError> creerSecurityReponse(
+            HttpStatus statut, String message, WebRequest request) {
+        String chemin = request.getDescription(false).replace("uri=", "");
+        SecurityApiError erreur = new SecurityApiError(
+                LocalDateTime.now(),
+                statut.value(),
+                statut.name(),
+                message,
+                chemin
+        );
         return new ResponseEntity<>(erreur, statut);
     }
 }
