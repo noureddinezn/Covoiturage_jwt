@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -53,8 +54,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,7 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.show-sql=false"
 })
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Transactional
 class JwtAuthenticationIntegrationTest {
 
@@ -721,6 +724,95 @@ class JwtAuthenticationIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN",
                         "/api/reservations/" + reservationId));
+    }
+
+    @Test
+    void rejectsEmptyBearerWithStandardUnauthorizedBody() throws Exception {
+        mvc.perform(get(VEHICLES).header(HttpHeaders.AUTHORIZATION, "Bearer "))
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertSecurityError(result, 401, "UNAUTHORIZED", VEHICLES));
+    }
+
+    @Test
+    void driverCannotReadUpdateOrDeleteAnotherDriversStop() throws Exception {
+        String path = "/api/points-arret/" + departA.getId();
+        String token = bearer(jwtService.generateAccessToken(conducteurBUser));
+        for (var request : java.util.List.of(get(path), put(path)
+                .contentType(MediaType.APPLICATION_JSON).content(stopBody(trajetA.getId())), delete(path))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isForbidden())
+                    .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", path));
+        }
+    }
+
+    @Test
+    void driverCannotMoveOwnStopIntoAnotherDriversTrip() throws Exception {
+        Trajet trajetB = trajetRepository.saveAndFlush(Trajet.builder()
+                .conducteur(conducteurB).vehicule(vehiculeA).villeDepart("Fes").villeArrivee("Meknes")
+                .dateDepart(LocalDateTime.now().plusDays(3)).placesProposees(3)
+                .statut(StatutTrajet.PUBLIE).build());
+        String path = "/api/points-arret/" + departA.getId();
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, bearer(jwtService.generateAccessToken(conducteurAUser)))
+                        .contentType(MediaType.APPLICATION_JSON).content(stopBody(trajetB.getId())))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", path));
+    }
+
+    @Test
+    void driverCannotReadListOrSearchAnotherDriversTrip() throws Exception {
+        String token = bearer(jwtService.generateAccessToken(conducteurBUser));
+        String otherTripPath = "/api/trajets/" + trajetA.getId();
+        mvc.perform(get(otherTripPath).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isForbidden())
+                .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", otherTripPath));
+        mvc.perform(get("/api/trajets").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/trajets/recherche").param("villeDepart", "Rabat").param("villeArrivee", "Casablanca")
+                        .header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/trajets/recherche").param("villeDepart", "Rabat").param("villeArrivee", "Casablanca")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(jwtService.generateAccessToken(conducteurAUser))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(trajetA.getId()));
+    }
+
+    @Test
+    void profileDirectorySearchDoesNotExposeContactOrLicenseData() throws Exception {
+        String token = bearer(jwtService.generateAccessToken(passagerAUser));
+        mvc.perform(get("/api/conducteurs").param("q", "CONDUCTEUR").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").exists()).andExpect(jsonPath("$[0].nom").exists())
+                .andExpect(jsonPath("$[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].telephone").doesNotExist())
+                .andExpect(jsonPath("$[0].numeroPermis").doesNotExist());
+        mvc.perform(get("/api/passagers").param("q", "no such passenger").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void passengerCannotUpdateOrDeleteEvenTheirOwnReservation() throws Exception {
+        String token = bearer(jwtService.generateAccessToken(passagerAUser));
+        String path = "/api/reservations/" + reservationA.getId();
+        for (var request : java.util.List.of(put(path), delete(path))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isForbidden())
+                    .andExpect(result -> assertSecurityError(result, 403, "FORBIDDEN", path));
+        }
+    }
+
+    @Test
+    void duplicateReservationReturnsConflict() throws Exception {
+        String body = """
+                {"passagerId":%d,"trajetId":%d,"pointMonteeId":%d,"pointDescenteId":%d,"nombrePlaces":1}
+                """.formatted(passagerA.getId(), trajetA.getId(), departA.getId(), arriveeA.getId());
+        mvc.perform(post("/api/reservations").header(HttpHeaders.AUTHORIZATION, bearer(jwtService.generateAccessToken(passagerAUser)))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+    }
+
+    private String stopBody(Long trajetId) {
+        return """
+                {"trajetId":%d,"ville":"Rabat","ordre":1,"heurePassage":"2030-01-01T10:00:00","prixDepuisDepart":0}
+                """.formatted(trajetId);
     }
 
     private Utilisateur saveUser(Role role) {

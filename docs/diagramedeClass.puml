@@ -1,0 +1,91 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+
+class Utilisateur {
+  id : Long
+  email : String
+  password : String
+  role : Role
+  enabled : boolean
+}
+class RefreshToken {
+  id : Long
+  tokenHash : String
+  expiresAt : Instant
+  revokedAt : Instant
+}
+class Conducteur {
+  id : Long
+  nom : String
+  prenom : String
+  email : String
+  telephone : String
+  numeroPermis : String
+}
+class Passager {
+  id : Long
+  nom : String
+  prenom : String
+  email : String
+  telephone : String
+}
+class Vehicule {
+  id : Long
+  marque : String
+  modele : String
+  immatriculation : String
+  couleur : String
+  capacite : Integer
+}
+class Trajet {
+  id : Long
+  version : Long
+  villeDepart : String
+  villeArrivee : String
+  dateDepart : LocalDateTime
+  placesProposees : Integer
+  statut : StatutTrajet
+}
+class PointArret {
+  id : Long
+  ville : String
+  ordre : Integer
+  heurePassage : LocalDateTime
+  prixDepuisDepart : BigDecimal
+}
+class Reservation {
+  id : Long
+  nombrePlaces : Integer
+  montantTotal : BigDecimal
+  dateReservation : LocalDateTime
+  statut : StatutReservation
+}
+enum Role {
+  CONDUCTEUR
+  PASSAGER
+}
+enum StatutTrajet {
+  PUBLIE
+  COMPLET
+  TERMINE
+  ANNULE
+}
+enum StatutReservation {
+  CONFIRMEE
+  ANNULEE
+}
+
+Utilisateur "1" -- "0..*" RefreshToken
+Utilisateur "0..1" -- "0..1" Conducteur
+Utilisateur "0..1" -- "0..1" Passager
+Conducteur "1" -- "0..*" Vehicule
+Conducteur "1" -- "0..*" Trajet
+Vehicule "1" -- "0..*" Trajet
+Trajet "1" *-- "0..*" PointArret
+Trajet "1" -- "0..*" Reservation
+Passager "1" -- "0..*" Reservation
+Reservation "0..*" --> "1" PointArret : montée
+Reservation "0..*" --> "1" PointArret : descente
+@enduml
+

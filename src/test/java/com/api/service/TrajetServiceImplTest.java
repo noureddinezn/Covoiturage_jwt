@@ -17,6 +17,7 @@ import com.api.repository.ConducteurRepository;
 import com.api.repository.TrajetRepository;
 import com.api.repository.VehiculeRepository;
 import com.api.service.impl.TrajetServiceImpl;
+import com.api.security.OwnershipAuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,6 +52,9 @@ class TrajetServiceImplTest {
 
     @Mock
     private TrajetMapper mapper;
+
+    @Mock
+    private OwnershipAuthorizationService ownership;
 
     @InjectMocks
     private TrajetServiceImpl service;

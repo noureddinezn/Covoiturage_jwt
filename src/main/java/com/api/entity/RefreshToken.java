@@ -24,6 +24,7 @@ public class RefreshToken {
     @JoinColumn(name = "utilisateur_id", nullable = false)
     private Utilisateur utilisateur;
 
+    // Store only the hash; the original refresh token is returned to the user once.
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 

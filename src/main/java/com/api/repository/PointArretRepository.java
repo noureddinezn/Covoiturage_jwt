@@ -8,5 +8,9 @@ import java.util.List;
 
 @Repository
 public interface PointArretRepository extends JpaRepository<PointArret, Long> {
+    boolean existsByIdAndTrajet_Conducteur_Utilisateur_Id(Long id, Long utilisateurId);
+
+    List<PointArret> findAllByTrajet_Conducteur_Utilisateur_Id(Long utilisateurId);
+
     List<PointArret> findByTrajetIdOrderByOrdreAsc(Long trajetId);
 }

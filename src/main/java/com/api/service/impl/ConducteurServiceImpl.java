@@ -1,6 +1,7 @@
 package com.api.service.impl;
 
 import com.api.dto.request.ConducteurRequestDTO;
+import com.api.dto.response.ProfilResumeDTO;
 import com.api.dto.response.ConducteurResponseDTO;
 import com.api.entity.Conducteur;
 import com.api.exception.BusinessException;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -29,21 +30,21 @@ public class ConducteurServiceImpl implements ConducteurService {
     @Transactional
     public ConducteurResponseDTO saveConducteur(ConducteurRequestDTO requestDTO) {
         if (repository.existsByEmail(requestDTO.getEmail())) {
-            throw new BusinessException("L'email est deja utilise.");
+            throw new BusinessException("email_already_used", "L'email est deja utilise.");
         }
         if (repository.existsByNumeroPermis(requestDTO.getNumeroPermis())) {
-            throw new BusinessException("Le numero de permis est deja utilise.");
+            throw new BusinessException("license_already_used", "Le numero de permis est deja utilise.");
         }
 
         if (repository.existsByTelephone(requestDTO.getTelephone())) {
-            throw new BusinessException("Le telephone est deja utilise.");
+            throw new BusinessException("phone_already_used", "Le telephone est deja utilise.");
         }
 
         Conducteur conducteur = mapper.toEntity(requestDTO);
         Long userId = CurrentUserId.getOrNull();
         if (userId != null) {
             if (repository.existsByUtilisateur_Id(userId)) {
-                throw new BusinessException("Un profil conducteur existe deja pour cet utilisateur.");
+                throw new BusinessException("profile_already_exists", "Un profil conducteur existe deja pour cet utilisateur.");
             }
             conducteur.setUtilisateur(utilisateurRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable.")));
@@ -61,10 +62,12 @@ public class ConducteurServiceImpl implements ConducteurService {
     }
 
     @Override
-    public List<ConducteurResponseDTO> getAllConducteurs() {
+    public List<ProfilResumeDTO> rechercherConducteurs(String recherche) {
+        String terme = recherche.strip().toLowerCase(Locale.ROOT);
         return repository.findAll().stream()
-                .map(mapper::toResponseDTO)
-                .collect(Collectors.toList());
+                .map(profil -> new ProfilResumeDTO(profil.getId(), profil.getNom(), profil.getPrenom()))
+                .filter(profil -> profil.correspondAuNom(terme))
+                .toList();
     }
     @Override
     @Transactional
@@ -73,15 +76,15 @@ public class ConducteurServiceImpl implements ConducteurService {
                 .orElseThrow(() -> new ResourceNotFoundException("Conducteur introuvable avec l'ID : " + id));
 
         if (!conducteur.getEmail().equals(requestDTO.getEmail()) && repository.existsByEmail(requestDTO.getEmail())) {
-            throw new BusinessException("L'email est deja utilise.");
+            throw new BusinessException("email_already_used", "L'email est deja utilise.");
         }
         if (!conducteur.getNumeroPermis().equals(requestDTO.getNumeroPermis()) && repository.existsByNumeroPermis(requestDTO.getNumeroPermis())) {
-            throw new BusinessException("Le numero de permis est deja utilise.");
+            throw new BusinessException("license_already_used", "Le numero de permis est deja utilise.");
         }
 
         if (!conducteur.getTelephone().equals(requestDTO.getTelephone())
                 && repository.existsByTelephone(requestDTO.getTelephone())) {
-            throw new BusinessException("Le telephone est deja utilise.");
+            throw new BusinessException("phone_already_used", "Le telephone est deja utilise.");
         }
 
         conducteur.setNom(requestDTO.getNom());

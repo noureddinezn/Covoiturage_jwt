@@ -25,6 +25,7 @@ public class JwtService {
     private final JwtParser accessTokenParser;
 
     public JwtService(@Value("${JWT_SECRET}") String encodedSecret) {
+        // The secret comes from configuration as Base64; never put it in source control.
         signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(encodedSecret));
         accessTokenParser = Jwts.parser().verifyWith(signingKey).build();
     }
@@ -33,6 +34,7 @@ public class JwtService {
         Long userId = Objects.requireNonNull(utilisateur.getId(), "Identifiant utilisateur requis");
         Instant issuedAt = Instant.now();
 
+        // A short-lived token carries only the user ID and role needed by the API.
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
@@ -44,6 +46,7 @@ public class JwtService {
     }
 
     public Claims parseAccessToken(String token) {
+        // Parsing also checks the signature and expiry; invalid tokens throw a JwtException.
         Claims claims = accessTokenParser.parseSignedClaims(token).getPayload();
         if (claims.getExpiration() == null) {
             throw new MalformedJwtException("Date d'expiration manquante");

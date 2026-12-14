@@ -8,22 +8,22 @@ import com.api.enums.StatutTrajet;
 import com.api.exception.BusinessException;
 import com.api.exception.BadRequestException;
 import com.api.exception.ResourceNotFoundException;
+import com.api.logging.BusinessEvents;
 import com.api.mapper.ReservationMapper;
 import com.api.repository.PassagerRepository;
 import com.api.repository.PointArretRepository;
 import com.api.repository.ReservationRepository;
 import com.api.repository.TrajetRepository;
-import com.api.security.CurrentUserId;
+import com.api.security.OwnershipAuthorizationService;
 import com.api.service.ReservationService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
-import jdk.jshell.Snippet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.data.web.SpringDataWebProperties;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Pageable;
@@ -46,16 +46,16 @@ public class ReservationServiceImpl implements ReservationService {
     private final TrajetRepository trajetRepository;
     private final PointArretRepository pointArretRepository;
     private final ReservationMapper mapper;
+    private final OwnershipAuthorizationService ownership;
 
     @PersistenceContext
     private EntityManager entityManager;
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('PASSAGER') and @ownership.ownsPassager(#p0.passagerId)")
     public ReservationResponseDTO saveReservation(ReservationRequestDTO requestDTO) {
         verifierNombrePlaces(requestDTO);
-        log.info("Demande de réservation de {} place(s) pour le trajet {}.",
-                requestDTO.getNombrePlaces(), requestDTO.getTrajetId());
         Passager passager = trouverPassager(requestDTO.getPassagerId());
 
         Trajet trajet = trouverTrajet(requestDTO.getTrajetId());
@@ -81,6 +81,7 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setMontantTotal(montantTotal);
 
         Reservation savedReservation = reservationRepository.save(reservation);
+        BusinessEvents.record("reservation_created", savedReservation.getId(), trajet.getId(), 201);
 
         if (placesRestantes == requestDTO.getNombrePlaces()) {
             changerStatutTrajet(trajet, StatutTrajet.COMPLET);
@@ -91,29 +92,34 @@ public class ReservationServiceImpl implements ReservationService {
 
 
     @Override
+    @PreAuthorize("hasAnyRole('PASSAGER', 'CONDUCTEUR') and @ownership.canReadReservation(#p0)")
     public ReservationResponseDTO getReservationById(Long id) {
         return mapper.toResponseDTO(trouverReservation(id));
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('PASSAGER', 'CONDUCTEUR')")
     public List<ReservationResponseDTO> getAllReservations() {
-        Long userId = CurrentUserId.getOrNull();
+        Long userId = ownership.currentUserId();
         if (userId == null) {
             return List.of();
         }
-        return reservationRepository.findAllByPassager_Utilisateur_IdOrTrajet_Conducteur_Utilisateur_Id(
-                        userId, userId).stream()
+        List<Reservation> reservations = ownership.isConducteur()
+                ? reservationRepository.findAllByTrajet_Conducteur_Utilisateur_Id(userId)
+                : reservationRepository.findAllByPassager_Utilisateur_Id(userId);
+        return reservations.stream()
                 .map(mapper::toResponseDTO)
                 .toList();
     }
 
     @Override
     @Transactional
+    @PreAuthorize("denyAll()")
     public ReservationResponseDTO updateReservation(Long id, ReservationRequestDTO requestDTO) {
 
         Reservation reservation = trouverReservation(id);
         if (reservation.getStatut() == StatutReservation.ANNULEE) {
-            throw new BusinessException("Une reservation annulee ne peut pas etre modifiee.");
+            throw new BusinessException("reservation_already_cancelled", "Une reservation annulee ne peut pas etre modifiee.");
         }
         verifierNombrePlaces(requestDTO);
         Passager passager = trouverPassager(requestDTO.getPassagerId());
@@ -142,11 +148,13 @@ public class ReservationServiceImpl implements ReservationService {
         }
         StatutTrajet statut = disponible == requestDTO.getNombrePlaces() ? StatutTrajet.COMPLET : StatutTrajet.PUBLIE;
         changerStatutTrajet(trajet, statut);
+        BusinessEvents.record("reservation_updated", saved.getId(), trajet.getId(), 200);
         return mapper.toResponseDTO(saved);
     }
 
     @Override
     @Transactional
+    @PreAuthorize("denyAll()")
     public void deleteReservation(Long id) {
         Reservation reservation = trouverReservation(id);
         Trajet trajet = reservation.getTrajet();
@@ -161,20 +169,22 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('PASSAGER') and @ownership.ownsReservation(#p0)")
     public ReservationResponseDTO annulerReservation(Long id) {
         Reservation reservation = trouverReservation(id);
 
         if (reservation.getStatut() == StatutReservation.ANNULEE) {
-            throw new BusinessException("La reservation est deja annulee.");
+            throw new BusinessException("reservation_already_cancelled", "La reservation est deja annulee.");
         }
 
         Trajet trajet = reservation.getTrajet();
         if (LocalDateTime.now().plusHours(24).isAfter(trajet.getDateDepart())) {
-            throw new BusinessException("L'annulation doit etre effectuee au moins 24 heures avant le depart.");
+            throw new BusinessException("cancellation_deadline", "L'annulation doit etre effectuee au moins 24 heures avant le depart.");
         }
         int disponiblesApresAnnulation = trajet.getPlacesRestantes() + reservation.getNombrePlaces();
         reservation.setStatut(StatutReservation.ANNULEE);
         Reservation savedReservation = reservationRepository.save(reservation);
+        BusinessEvents.record("reservation_cancelled", savedReservation.getId(), trajet.getId(), 204);
 
         if (trajet.getStatut() == StatutTrajet.COMPLET && disponiblesApresAnnulation > 0) {
             changerStatutTrajet(trajet, StatutTrajet.PUBLIE);
@@ -213,20 +223,20 @@ public class ReservationServiceImpl implements ReservationService {
     private void verifierTrajetModifiable(Trajet trajet, boolean memeTrajet) {
         boolean modificationSurTrajetComplet = memeTrajet && trajet.getStatut() == StatutTrajet.COMPLET;
         if (trajet.getStatut() != StatutTrajet.PUBLIE && !modificationSurTrajetComplet) {
-            throw new BusinessException("Ce trajet n'est plus disponible pour la reservation.");
+            throw new BusinessException("trip_unavailable", "Ce trajet n'est plus disponible pour la reservation.");
         }
     }
 
     private void verifierPlacesDisponibles(int disponibles, int demandees) {
         if (disponibles < demandees) {
-            throw new BusinessException("Il n'y a pas assez de places disponibles pour ce trajet.");
+            throw new BusinessException("insufficient_seats", "Il n'y a pas assez de places disponibles pour ce trajet.");
         }
     }
 
     private void verifierPointsArret(Trajet trajet, PointArret montee, PointArret descente) {
         if (!montee.getTrajet().getId().equals(trajet.getId())
                 || !descente.getTrajet().getId().equals(trajet.getId())) {
-            throw new BusinessException("Les points d'arret ne correspondent pas au trajet choisi.");
+            throw new BusinessException("invalid_trip_stops", "Les points d'arret ne correspondent pas au trajet choisi.");
         }
         if (montee.getOrdre() >= descente.getOrdre()) {
             throw new BadRequestException("Le point de montee doit preceder le point de descente.");
@@ -235,7 +245,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     private int verifierDisponibilite(Trajet trajet, int nombrePlaces) {
         if (trajet.getStatut() != StatutTrajet.PUBLIE) {
-            throw new BusinessException("Ce trajet n'est plus disponible pour la reservation.");
+            throw new BusinessException("trip_unavailable", "Ce trajet n'est plus disponible pour la reservation.");
         }
         int placesRestantes = trajet.getPlacesRestantes();
         verifierPlacesDisponibles(placesRestantes, nombrePlaces);
@@ -245,7 +255,7 @@ public class ReservationServiceImpl implements ReservationService {
     private BigDecimal calculerMontantTotal(PointArret montee, PointArret descente, int nombrePlaces) {
         BigDecimal prixUnitaire = descente.getPrixDepuisDepart().subtract(montee.getPrixDepuisDepart());
         if (prixUnitaire.signum() < 0) {
-            throw new BusinessException("Le prix de descente doit etre superieur ou egal au prix de montee.");
+            throw new BusinessException("invalid_stop_price", "Le prix de descente doit etre superieur ou egal au prix de montee.");
         }
         return prixUnitaire.multiply(BigDecimal.valueOf(nombrePlaces));
     }
@@ -253,20 +263,15 @@ public class ReservationServiceImpl implements ReservationService {
     private void verifierAbsenceReservationConfirmee(Long passagerId, Long trajetId) {
         if (reservationRepository.existsByPassagerIdAndTrajetIdAndStatut(
                 passagerId, trajetId, StatutReservation.CONFIRMEE)) {
-            throw new BusinessException("Ce passager a deja une reservation confirmee sur ce trajet.");
+            throw new BusinessException("duplicate_reservation", "Ce passager a deja une reservation confirmee sur ce trajet.");
         }
     }
 
     private void verifierNombrePlaces(ReservationRequestDTO requestDTO) {
         if (requestDTO.getNombrePlaces() == null || requestDTO.getNombrePlaces() < 1) {
-            throw new BusinessException("Il faut reserver au moins 1 place.");
+            throw new BusinessException("invalid_seat_count", "Il faut reserver au moins 1 place.");
         }
     }
-//        public Map<String, Long>  findTrajet(){
-//        return reservationRepository.findAll().stream()
-//                .filter(r-> r.getStatut() == StatutReservation.CONFIRMEE)
-//                .collect(Collectors.groupingBy(r->r.getTrajet().getId(),Collectors.counting()));
-//        }
 
 
 }

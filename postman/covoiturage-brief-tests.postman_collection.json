@@ -1,0 +1,1379 @@
+{
+  "info": {
+    "name": "Covoiturage - Brief security tests",
+    "description": "Run in order with the Local environment and the README fixtures. Account and fixture variables stay in the environment. Runtime tokens are saved in collection variables. Logout revokes the refresh token; its access token works until expiry.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "01 Valid passenger login",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"loginBody\", JSON.stringify({email: pm.variables.get(\"passengerEmail\"), password: pm.variables.get(\"passengerPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Both tokens are returned and saved\", function () {",
+              "    const tokens = pm.response.json();",
+              "    pm.expect(tokens.accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(tokens.refreshToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(tokens.tokenType).to.eql(\"Bearer\");",
+              "    pm.collectionVariables.set(\"accessToken\", tokens.accessToken);",
+              "    pm.collectionVariables.set(\"refreshToken\", tokens.refreshToken);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Login with wrong password",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"loginBody\", JSON.stringify({email: pm.variables.get(\"passengerEmail\"), password: \"invalid-\" + pm.variables.replaceIn(\"{{$guid}}\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/auth/login\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Protected route with valid access token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Protected route with no token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/trajets\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05a Expired access token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{expiredAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"expiredAccessToken\")) {",
+              "    throw new Error(\"Set expiredAccessToken to a real expired local JWT. See README.\");",
+              "}",
+              "const payload = JSON.parse(require(\"buffer\").Buffer.from(pm.variables.get(\"expiredAccessToken\").split(\".\")[1], \"base64\").toString(\"utf8\"));",
+              "if (typeof payload.exp !== \"number\" || payload.exp * 1000 >= Date.now()) {",
+              "    throw new Error(\"The fixture access token must already be expired.\");",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/trajets\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05b Invalid access token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid.jwt.fixture"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/trajets\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05c Empty Bearer token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer "
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/trajets\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Rotate refresh token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "refresh"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{oldRefreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"oldRefreshToken\", pm.collectionVariables.get(\"refreshToken\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Both tokens are replaced and saved\", function () {",
+              "    const tokens = pm.response.json();",
+              "    pm.expect(tokens.accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(tokens.refreshToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(tokens.tokenType).to.eql(\"Bearer\");",
+              "    pm.expect(tokens.accessToken).to.not.eql(pm.collectionVariables.get(\"accessToken\"));",
+              "    pm.expect(tokens.refreshToken).to.not.eql(pm.collectionVariables.get(\"oldRefreshToken\"));",
+              "    pm.collectionVariables.set(\"accessToken\", tokens.accessToken);",
+              "    pm.collectionVariables.set(\"refreshToken\", tokens.refreshToken);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Rotated refresh token is rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "refresh"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{oldRefreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/auth/refresh\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08a Logout revokes the current refresh token",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "logout"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{logoutRefreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"logoutRefreshToken\", pm.collectionVariables.get(\"refreshToken\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+              "pm.test(\"Empty logout response\", function () {",
+              "    pm.expect(pm.response.text()).to.eql(\"\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08b Logged-out refresh token is rejected",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "refresh"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{logoutRefreshToken}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(401);",
+              "    pm.expect(error.type).to.eql(\"UNAUTHORIZED\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/auth/refresh\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Passenger cannot publish a trip",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conducteurId\": \"{{foreignDriverProfileId}}\",\n  \"vehiculeId\": \"{{foreignVehicleId}}\",\n  \"villeDepart\": \"Rabat\",\n  \"villeArrivee\": \"Casablanca\",\n  \"dateDepart\": \"{{fixtureDeparture}}\",\n  \"placesProposees\": 4,\n  \"pointsArret\": [\n    {\n      \"ville\": \"Rabat\",\n      \"ordre\": 0,\n      \"heurePassage\": \"{{fixtureDeparture}}\",\n      \"prixDepuisDepart\": 0\n    },\n    {\n      \"ville\": \"Casablanca\",\n      \"ordre\": 1,\n      \"heurePassage\": \"{{fixtureArrival}}\",\n      \"prixDepuisDepart\": 80\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/trajets\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup Log in as driver A",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{{loginBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"loginBody\", JSON.stringify({email: pm.variables.get(\"driverEmail\"), password: pm.variables.get(\"driverPassword\")}));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Driver token is saved\", function () {",
+              "    const tokens = pm.response.json();",
+              "    pm.expect(tokens.accessToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(tokens.refreshToken).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(tokens.tokenType).to.eql(\"Bearer\");",
+              "    pm.collectionVariables.set(\"driverAccessToken\", tokens.accessToken);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Driver cannot book a seat",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"passagerId\": \"{{otherPassengerProfileId}}\",\n  \"trajetId\": \"{{foreignTripId}}\",\n  \"pointMonteeId\": \"{{foreignStopId}}\",\n  \"pointDescenteId\": \"{{foreignArrivalStopId}}\",\n  \"nombrePlaces\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/reservations\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Passenger cannot read another passenger reservation",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/reservations/{{foreignReservationId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "reservations",
+            "{{foreignReservationId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/reservations/{{foreignReservationId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Driver cannot update another driver vehicle",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/vehicules/{{foreignVehicleId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "vehicules",
+            "{{foreignVehicleId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conducteurId\": \"{{foreignDriverProfileId}}\",\n  \"marque\": \"Dacia\",\n  \"modele\": \"Logan\",\n  \"immatriculation\": \"POSTMAN-TEST\",\n  \"couleur\": \"Blanc\",\n  \"capacite\": 4\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/vehicules/{{foreignVehicleId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13a Driver cannot update another driver stop",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/points-arret/{{foreignStopId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "points-arret",
+            "{{foreignStopId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"trajetId\": \"{{foreignTripId}}\",\n  \"ville\": \"Rabat\",\n  \"ordre\": 1,\n  \"heurePassage\": \"{{fixtureDeparture}}\",\n  \"prixDepuisDepart\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/points-arret/{{foreignStopId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13b Driver cannot read another driver stop",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/points-arret/{{foreignStopId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "points-arret",
+            "{{foreignStopId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/points-arret/{{foreignStopId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13c Driver cannot delete another driver stop",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/points-arret/{{foreignStopId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "points-arret",
+            "{{foreignStopId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/points-arret/{{foreignStopId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13d Driver cannot add a stop to a foreign trip",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/points-arret",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "points-arret"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"trajetId\": \"{{foreignTripId}}\",\n  \"ville\": \"Rabat\",\n  \"ordre\": 1,\n  \"heurePassage\": \"{{fixtureDeparture}}\",\n  \"prixDepuisDepart\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/points-arret\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13e Driver cannot move an own stop to a foreign trip",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/points-arret/{{ownStopId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "points-arret",
+            "{{ownStopId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"trajetId\": \"{{foreignTripId}}\",\n  \"ville\": \"Rabat\",\n  \"ordre\": 1,\n  \"heurePassage\": \"{{fixtureDeparture}}\",\n  \"prixDepuisDepart\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/points-arret/{{ownStopId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14a Driver cannot read another driver trip",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets/{{foreignTripId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets",
+            "{{foreignTripId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+              "pm.test(\"Exact security error body\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "    const error = pm.response.json();",
+              "    pm.expect(Object.keys(error)).to.have.members([\"timestamp\", \"code\", \"type\", \"message\", \"chemin\"]);",
+              "    pm.expect(error.timestamp).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.code).to.eql(403);",
+              "    pm.expect(error.type).to.eql(\"FORBIDDEN\");",
+              "    pm.expect(error.message).to.be.a(\"string\").and.not.empty;",
+              "    pm.expect(error.chemin).to.eql(pm.variables.replaceIn(\"/api/trajets/{{foreignTripId}}\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14b Driver list contains own trips only",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Results include the owned trip and exclude the foreign one\", function () {",
+              "    const ids = pm.response.json().map(trip => String(trip.id));",
+              "    pm.expect(ids).to.include(pm.variables.get(\"ownTripId\"));",
+              "    pm.expect(ids).to.not.include(pm.variables.get(\"foreignTripId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14c Driver search contains own trips only",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/trajets/recherche?villeDepart=Rabat&villeArrivee=Casablanca",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "trajets",
+            "recherche"
+          ],
+          "query": [
+            {
+              "key": "villeDepart",
+              "value": "Rabat"
+            },
+            {
+              "key": "villeArrivee",
+              "value": "Casablanca"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Results include the owned trip and exclude the foreign one\", function () {",
+              "    const ids = pm.response.json().map(trip => String(trip.id));",
+              "    pm.expect(ids).to.include(pm.variables.get(\"ownTripId\"));",
+              "    pm.expect(ids).to.not.include(pm.variables.get(\"foreignTripId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Profile search returns only summary fields",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{driverAccessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/conducteurs?q={{profileSearch}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "conducteurs"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{profileSearch}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Matching profiles expose only the summary fields\", function () {",
+              "    const profiles = pm.response.json();",
+              "    pm.expect(profiles).to.be.an(\"array\").and.not.empty;",
+              "    profiles.forEach(profile => pm.expect(Object.keys(profile)).to.have.members([\"id\", \"nom\", \"prenom\"]));",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "driverAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logoutRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "oldRefreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import com.api.repository.TrajetRepository;
 import com.api.service.impl.ReservationServiceImpl;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import com.api.security.OwnershipAuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +56,9 @@ class ReservationServiceImplTest {
 
     @Mock
     private EntityManager entityManager;
+
+    @Mock
+    private OwnershipAuthorizationService ownership;
 
     @InjectMocks
     private ReservationServiceImpl service;
@@ -328,7 +332,8 @@ class ReservationServiceImplTest {
                 .authenticated(1L, null, List.of(
                         new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_PASSAGER"))));
         org.springframework.security.core.context.SecurityContextHolder.setContext(context);
-        when(reservationRepository.findAllByPassager_Utilisateur_IdOrTrajet_Conducteur_Utilisateur_Id(1L, 1L))
+        when(ownership.currentUserId()).thenReturn(1L);
+        when(reservationRepository.findAllByPassager_Utilisateur_Id(1L))
                 .thenReturn(List.of(reservation));
         when(mapper.toResponseDTO(reservation)).thenReturn(responseDTO);
 

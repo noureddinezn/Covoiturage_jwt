@@ -9,6 +9,7 @@ public final class CurrentUserId {
 
     public static Long getOrNull() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        // The JWT filter stores the database ID as the authenticated principal.
         if (authentication == null || !(authentication.getPrincipal() instanceof Long userId)) {
             return null;
         }

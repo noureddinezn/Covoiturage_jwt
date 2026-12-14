@@ -1,6 +1,7 @@
 package com.api.service.impl;
 
 import com.api.dto.request.PassagerRequestDTO;
+import com.api.dto.response.ProfilResumeDTO;
 import com.api.dto.response.PassagerResponseDTO;
 import com.api.entity.Passager;
 import com.api.exception.BusinessException;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -29,14 +30,14 @@ public class PassagerServiceImpl implements PassagerService {
     @Transactional
     public PassagerResponseDTO savePassager(PassagerRequestDTO requestDTO) {
         if (repository.existsByEmail(requestDTO.getEmail())) {
-            throw new BusinessException("L'email est deja utilise.");
+            throw new BusinessException("email_already_used", "L'email est deja utilise.");
         }
 
         Passager passager = mapper.toEntity(requestDTO);
         Long userId = CurrentUserId.getOrNull();
         if (userId != null) {
             if (repository.existsByUtilisateur_Id(userId)) {
-                throw new BusinessException("Un profil passager existe deja pour cet utilisateur.");
+                throw new BusinessException("profile_already_exists", "Un profil passager existe deja pour cet utilisateur.");
             }
             passager.setUtilisateur(utilisateurRepository.findById(userId)
                     .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable.")));
@@ -53,10 +54,12 @@ public class PassagerServiceImpl implements PassagerService {
     }
 
     @Override
-    public List<PassagerResponseDTO> getAllPassagers() {
+    public List<ProfilResumeDTO> rechercherPassagers(String recherche) {
+        String terme = recherche.strip().toLowerCase(Locale.ROOT);
         return repository.findAll().stream()
-                .map(mapper::toResponseDTO)
-                .collect(Collectors.toList());
+                .map(profil -> new ProfilResumeDTO(profil.getId(), profil.getNom(), profil.getPrenom()))
+                .filter(profil -> profil.correspondAuNom(terme))
+                .toList();
     }
 
     @Override
@@ -66,7 +69,7 @@ public class PassagerServiceImpl implements PassagerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + id));
 
         if (!passager.getEmail().equals(requestDTO.getEmail()) && repository.existsByEmail(requestDTO.getEmail())) {
-            throw new BusinessException("L'email est deja utilise.");
+            throw new BusinessException("email_already_used", "L'email est deja utilise.");
         }
 
         passager.setNom(requestDTO.getNom());

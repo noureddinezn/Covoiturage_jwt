@@ -16,7 +16,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -33,28 +32,49 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (authorization != null && authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())) {
-            String token = authorization.substring(BEARER_PREFIX.length());
-            readUserId(token)
-                    .flatMap(utilisateurRepository::findById)
-                    .filter(Utilisateur::isEnabled)
-                    .ifPresent(this::authenticate);
-        }
-        chain.doFilter(request, response);
-    }
 
-    private Optional<Long> readUserId(String token) {
+        // No Bearer token: let Spring Security decide whether this route needs authentication.
+        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // The JWT subject is the user's database ID.
+        String token = authorization.substring(BEARER_PREFIX.length()).trim();
+        if (token.isEmpty()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        Long userId;
+
         try {
-            return Optional.of(Long.valueOf(jwtService.parseAccessToken(token).getSubject()));
+            String subject = jwtService.parseAccessToken(token).getSubject();
+            userId = Long.valueOf(subject);
         } catch (JwtException | IllegalArgumentException exception) {
-
-            return Optional.empty();
+            // Invalid or expired tokens stay unauthenticated; protected routes will return 401.
+            chain.doFilter(request, response);
+            return;
         }
+
+        // Check the user again so a disabled account cannot keep using an old token.
+        Utilisateur utilisateur = utilisateurRepository.findById(userId).orElse(null);
+        if (utilisateur == null || !utilisateur.isEnabled()) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // Store the database ID and role for authorization checks later in the request.
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
+            authenticate(utilisateur);
+        }
+
+        chain.doFilter(request, response);
     }
 
     private void authenticate(Utilisateur utilisateur) {
         SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name());
-        var authentication = UsernamePasswordAuthenticationToken.authenticated(
+        UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                 utilisateur.getId(), null, List.of(authority));
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
