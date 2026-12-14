@@ -1,8 +1,5 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Main" type="Application" factoryName="Application">
-    <envs>
-      <env name="DB_PASSWORD" value="2003" />
-    </envs>
     <option name="MAIN_CLASS_NAME" value="com.api.Main" />
     <module name="platforme_covoiturage" />
     <method v="2">

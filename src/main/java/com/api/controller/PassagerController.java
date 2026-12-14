@@ -2,6 +2,7 @@ package com.api.controller;
 
 import com.api.dto.request.PassagerRequestDTO;
 import com.api.dto.response.PassagerResponseDTO;
+import com.api.dto.response.ProfilResumeDTO;
 import com.api.service.PassagerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,8 +40,8 @@ public class PassagerController {
 
     @GetMapping
     @Operation(summary = "Lister tous les passagers")
-    public ResponseEntity<List<PassagerResponseDTO>> getAllPassagers() {
-        return ResponseEntity.ok(service.getAllPassagers());
+    public ResponseEntity<List<ProfilResumeDTO>> getAllPassagers(@RequestParam(name = "q", defaultValue = "") String recherche) {
+        return ResponseEntity.ok(service.rechercherPassagers(recherche));
     }
 
     @PutMapping("/{id}")

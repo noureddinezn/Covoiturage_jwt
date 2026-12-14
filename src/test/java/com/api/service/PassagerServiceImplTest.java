@@ -2,6 +2,7 @@ package com.api.service;
 
 import com.api.dto.request.PassagerRequestDTO;
 import com.api.dto.response.PassagerResponseDTO;
+import com.api.dto.response.ProfilResumeDTO;
 import com.api.entity.Passager;
 import com.api.exception.BusinessException;
 import com.api.exception.ResourceNotFoundException;
@@ -84,15 +85,15 @@ class PassagerServiceImplTest {
     }
 
     @Test
-    void passengerListPreservesMappedOrder() {
-        Passager first = Passager.builder().id(7L).build();
-        Passager second = Passager.builder().id(3L).build();
-        PassagerResponseDTO firstResponse = PassagerResponseDTO.builder().id(7L).build();
-        PassagerResponseDTO secondResponse = PassagerResponseDTO.builder().id(3L).build();
+    void passengerListReturnsOnlySummaryAndSearchesNames() {
+        Passager first = Passager.builder().id(7L).nom("Amrani").prenom("Sara").build();
+        Passager second = Passager.builder().id(3L).nom("Fassi").prenom("Yassine").build();
         when(repository.findAll()).thenReturn(List.of(first, second));
-        when(mapper.toResponseDTO(first)).thenReturn(firstResponse);
-        when(mapper.toResponseDTO(second)).thenReturn(secondResponse);
-        assertEquals(List.of(firstResponse, secondResponse), service.getAllPassagers());
+        ProfilResumeDTO sara = new ProfilResumeDTO(7L, "Amrani", "Sara");
+        ProfilResumeDTO yassine = new ProfilResumeDTO(3L, "Fassi", "Yassine");
+
+        assertEquals(List.of(sara, yassine), service.rechercherPassagers(""));
+        assertEquals(List.of(sara), service.rechercherPassagers(" SARA amrani "));
     }
 
     @Test

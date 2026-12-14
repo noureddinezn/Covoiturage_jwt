@@ -10,7 +10,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,7 +23,6 @@ public class TrajetController {
     private final TrajetService service;
 
     @PostMapping
-    @PreAuthorize("@ownership.ownsConducteur(#p0.conducteurId)")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Creer un trajet")
     public ResponseEntity<TrajetResponseDTO> createTrajet(@Valid @RequestBody TrajetRequestDTO requestDTO) {
@@ -44,14 +42,12 @@ public class TrajetController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("@ownership.ownsTrajet(#p0) and @ownership.ownsConducteur(#p1.conducteurId)")
     @Operation(summary = "Modifier un trajet")
     public ResponseEntity<TrajetResponseDTO> updateTrajet(@PathVariable Long id, @Valid @RequestBody TrajetRequestDTO requestDTO) {
         return ResponseEntity.ok(service.updateTrajet(id, requestDTO));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("@ownership.ownsTrajet(#p0)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Supprimer un trajet")
     public ResponseEntity<Void> deleteTrajet(@PathVariable Long id) {
@@ -60,14 +56,12 @@ public class TrajetController {
     }
 
     @PatchMapping("/{id}/terminer")
-    @PreAuthorize("@ownership.ownsTrajet(#p0)")
     @Operation(summary = "Terminer un trajet")
     public ResponseEntity<TrajetResponseDTO> terminerTrajet(@PathVariable Long id) {
         return ResponseEntity.ok(service.terminerTrajet(id));
     }
 
     @PatchMapping("/{id}/annuler")
-    @PreAuthorize("@ownership.ownsTrajet(#p0)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Annuler un trajet")
     public ResponseEntity<Void> annulerTrajet(@PathVariable Long id) {

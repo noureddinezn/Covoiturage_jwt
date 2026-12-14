@@ -24,6 +24,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+        // Controllers receive HTTP input; AuthService contains the authentication rules.
         return authService.login(request);
     }
 

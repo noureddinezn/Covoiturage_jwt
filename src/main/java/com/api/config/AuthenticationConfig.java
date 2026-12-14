@@ -16,6 +16,7 @@ public class AuthenticationConfig {
             UserDetailsService userDetailsService,
             PasswordEncoder passwordEncoder) {
 
+        // Login checks the user from the database and compares the encoded password.
         DaoAuthenticationProvider provider =
                 new DaoAuthenticationProvider();
 

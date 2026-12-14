@@ -1,6 +1,7 @@
 package com.api.config;
 
 import com.api.exception.SecurityApiError;
+import com.api.logging.HttpRequestLoggingFilter;
 import com.api.repository.UtilisateurRepository;
 import com.api.security.JwtAuthenticationFilter;
 import com.api.security.JwtService;
@@ -32,7 +33,10 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
                                                    JwtService jwtService, UtilisateurRepository utilisateurRepository)
             throws Exception {
+        JwtAuthenticationFilter jwtAuthenticationFilter =
+                new JwtAuthenticationFilter(jwtService, utilisateurRepository);
         return http
+                // This API uses Bearer tokens, not browser sessions, Basic Auth, or form login.
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -40,6 +44,7 @@ public class SecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors
+                        // Keep security errors in the same JSON format as the rest of the API.
                         .authenticationEntryPoint((request, response, exception) ->
                                 writeSecurityError(response, objectMapper, HttpStatus.UNAUTHORIZED,
                                         "Authentification requise.", request.getRequestURI()))
@@ -49,16 +54,23 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Anyone can start or end the token flow; the other routes need a role.
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers("/api/vehicules/**").hasRole("CONDUCTEUR")
                         .requestMatchers(HttpMethod.GET, "/api/trajets/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+                        .requestMatchers(HttpMethod.HEAD, "/api/trajets/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
                         .requestMatchers("/api/trajets/**").hasRole("CONDUCTEUR")
                         .requestMatchers(HttpMethod.GET, "/api/reservations/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
-                        .requestMatchers("/api/reservations/**").hasRole("PASSAGER")
+                        .requestMatchers(HttpMethod.HEAD, "/api/reservations/**").hasAnyRole("CONDUCTEUR", "PASSAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/reservations").hasRole("PASSAGER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/reservations/*/annuler").hasRole("PASSAGER")
+                        .requestMatchers("/api/reservations/**").denyAll()
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, utilisateurRepository),
-                        UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                // Add request logging after JWT authentication so it can include the current user.
+                .addFilterAfter(new HttpRequestLoggingFilter(),
+                        JwtAuthenticationFilter.class)
                 .build();
     }
 

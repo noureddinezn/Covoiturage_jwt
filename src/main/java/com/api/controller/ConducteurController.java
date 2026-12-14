@@ -2,6 +2,7 @@ package com.api.controller;
 
 import com.api.dto.request.ConducteurRequestDTO;
 import com.api.dto.response.ConducteurResponseDTO;
+import com.api.dto.response.ProfilResumeDTO;
 import com.api.service.ConducteurService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,8 +40,8 @@ public class ConducteurController {
 
     @GetMapping
     @Operation(summary = "Lister tous les conducteurs")
-    public ResponseEntity<List<ConducteurResponseDTO>> getAllConducteurs() {
-        return ResponseEntity.ok(service.getAllConducteurs());
+    public ResponseEntity<List<ProfilResumeDTO>> getAllConducteurs(@RequestParam(name = "q", defaultValue = "") String recherche) {
+        return ResponseEntity.ok(service.rechercherConducteurs(recherche));
     }
     @PutMapping("/{id}")
     @PreAuthorize("@ownership.ownsConducteur(#p0)")

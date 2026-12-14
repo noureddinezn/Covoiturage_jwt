@@ -12,6 +12,7 @@ import com.api.repository.VehiculeRepository;
 import com.api.security.CurrentUserId;
 import com.api.service.VehiculeService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,9 +29,10 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsConducteur(#p0.conducteurId)")
     public VehiculeResponseDTO saveVehicule(VehiculeRequestDTO requestDTO) {
         if (vehiculeRepository.existsByImmatriculation(requestDTO.getImmatriculation())) {
-            throw new BusinessException("L'immatriculation est deja utilisee.");
+            throw new BusinessException("registration_already_used", "L'immatriculation est deja utilisee.");
         }
 
         Conducteur conducteur = conducteurRepository.findById(requestDTO.getConducteurId())
@@ -44,6 +46,7 @@ public class VehiculeServiceImpl implements VehiculeService {
     }
 
     @Override
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsVehicule(#p0)")
     public VehiculeResponseDTO getVehiculeById(Long id) {
         Vehicule vehicule = vehiculeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicule introuvable avec l'ID : " + id));
@@ -51,6 +54,7 @@ public class VehiculeServiceImpl implements VehiculeService {
     }
 
     @Override
+    @PreAuthorize("hasRole('CONDUCTEUR')")
     public List<VehiculeResponseDTO> getAllVehicules() {
         Long userId = CurrentUserId.getOrNull();
         if (userId == null) {
@@ -63,13 +67,14 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsVehicule(#p0) and @ownership.ownsConducteur(#p1.conducteurId)")
     public VehiculeResponseDTO updateVehicule(Long id, VehiculeRequestDTO requestDTO) {
         Vehicule vehicule = vehiculeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Vehicule introuvable avec l'ID : " + id));
 
         if (!vehicule.getImmatriculation().equals(requestDTO.getImmatriculation()) &&
                 vehiculeRepository.existsByImmatriculation(requestDTO.getImmatriculation())) {
-            throw new BusinessException("L'immatriculation est deja utilisee.");
+            throw new BusinessException("registration_already_used", "L'immatriculation est deja utilisee.");
         }
 
         Conducteur conducteur = conducteurRepository.findById(requestDTO.getConducteurId())
@@ -88,6 +93,7 @@ public class VehiculeServiceImpl implements VehiculeService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsVehicule(#p0)")
     public void deleteVehicule(Long id) {
         if (!vehiculeRepository.existsById(id)) {
             throw new ResourceNotFoundException("Vehicule introuvable avec l'ID : " + id);

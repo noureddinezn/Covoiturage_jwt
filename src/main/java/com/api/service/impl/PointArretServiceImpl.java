@@ -8,8 +8,10 @@ import com.api.exception.ResourceNotFoundException;
 import com.api.mapper.PointArretMapper;
 import com.api.repository.PointArretRepository;
 import com.api.repository.TrajetRepository;
+import com.api.security.OwnershipAuthorizationService;
 import com.api.service.PointArretService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,9 +25,11 @@ public class PointArretServiceImpl implements PointArretService {
     private final PointArretRepository pointArretRepository;
     private final TrajetRepository trajetRepository;
     private final PointArretMapper mapper;
+    private final OwnershipAuthorizationService ownership;
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0.trajetId)")
     public PointArretResponseDTO savePointArret(PointArretRequestDTO requestDTO) {
         Trajet trajet = trajetRepository.findById(requestDTO.getTrajetId())
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable avec l'ID : " + requestDTO.getTrajetId()));
@@ -38,6 +42,7 @@ public class PointArretServiceImpl implements PointArretService {
     }
 
     @Override
+    @PreAuthorize("hasRole('PASSAGER') or (hasRole('CONDUCTEUR') and @ownership.ownsPointArret(#p0))")
     public PointArretResponseDTO getPointArretById(Long id) {
         PointArret pointArret = pointArretRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PointArret introuvable avec l'ID : " + id));
@@ -46,13 +51,18 @@ public class PointArretServiceImpl implements PointArretService {
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('PASSAGER', 'CONDUCTEUR')")
     public List<PointArretResponseDTO> getAllPointsArret() {
-        return pointArretRepository.findAll().stream()
+        List<PointArret> points = ownership.isConducteur()
+                ? pointArretRepository.findAllByTrajet_Conducteur_Utilisateur_Id(ownership.currentUserId())
+                : pointArretRepository.findAll();
+        return points.stream()
                 .map(mapper::toResponseDTO)
                 .toList();
     }
 
     @Override
+    @PreAuthorize("hasRole('PASSAGER') or (hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0))")
     public List<PointArretResponseDTO> getPointsArretByTrajetId(Long trajetId) {
         if (!trajetRepository.existsById(trajetId)) {
             throw new ResourceNotFoundException("Trajet introuvable avec l'ID : " + trajetId);
@@ -64,6 +74,7 @@ public class PointArretServiceImpl implements PointArretService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsPointArret(#p0) and @ownership.ownsTrajet(#p1.trajetId)")
     public PointArretResponseDTO updatePointArret(Long id, PointArretRequestDTO requestDTO) {
         PointArret pointArret = pointArretRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PointArret introuvable avec l'ID : " + id));
@@ -83,6 +94,7 @@ public class PointArretServiceImpl implements PointArretService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsPointArret(#p0)")
     public void deletePointArret(Long id) {
         if (!pointArretRepository.existsById(id)) {
             throw new ResourceNotFoundException("PointArret introuvable avec l'ID : " + id);

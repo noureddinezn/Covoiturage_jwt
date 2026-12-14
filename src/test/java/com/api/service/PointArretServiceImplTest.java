@@ -9,6 +9,7 @@ import com.api.mapper.PointArretMapper;
 import com.api.repository.PointArretRepository;
 import com.api.repository.TrajetRepository;
 import com.api.service.impl.PointArretServiceImpl;
+import com.api.security.OwnershipAuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ class PointArretServiceImplTest {
 
     @Mock
     private PointArretMapper mapper;
+
+    @Mock
+    private OwnershipAuthorizationService ownership;
 
     @InjectMocks
     private PointArretServiceImpl service;

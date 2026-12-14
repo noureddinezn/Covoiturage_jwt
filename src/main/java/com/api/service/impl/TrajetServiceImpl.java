@@ -14,12 +14,15 @@ import com.api.exception.BusinessException;
 import com.api.exception.BadRequestException;
 import com.api.exception.ForbiddenException;
 import com.api.exception.ResourceNotFoundException;
+import com.api.logging.BusinessEvents;
 import com.api.mapper.TrajetMapper;
 import com.api.repository.ConducteurRepository;
 import com.api.repository.TrajetRepository;
 import com.api.repository.VehiculeRepository;
+import com.api.security.OwnershipAuthorizationService;
 import com.api.service.TrajetService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,9 +42,11 @@ public class TrajetServiceImpl implements TrajetService {
     private final ConducteurRepository conducteurRepository;
     private final VehiculeRepository vehiculeRepository;
     private final TrajetMapper mapper;
+    private final OwnershipAuthorizationService ownership;
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsConducteur(#p0.conducteurId)")
     public TrajetResponseDTO saveTrajet(TrajetRequestDTO requestDTO) {
         preparerPointsArret(requestDTO);
         verifierInformationsTrajet(requestDTO);
@@ -76,10 +81,12 @@ public class TrajetServiceImpl implements TrajetService {
         }
 
         Trajet savedTrajet = trajetRepository.save(trajet);
+        BusinessEvents.record("trip_published", savedTrajet.getId(), savedTrajet.getId(), 201);
         return mapper.toResponseDTO(savedTrajet);
     }
 
     @Override
+    @PreAuthorize("hasRole('PASSAGER') or (hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0))")
     public TrajetResponseDTO getTrajetById(Long id) {
         Trajet trajet = trajetRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable avec l'ID : " + id));
@@ -87,14 +94,19 @@ public class TrajetServiceImpl implements TrajetService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('PASSAGER', 'CONDUCTEUR')")
     public List<TrajetResponseDTO> getAllTrajets() {
-        return trajetRepository.findAll().stream()
+        List<Trajet> trajets = ownership.isConducteur()
+                ? trajetRepository.findAllByConducteur_Utilisateur_Id(ownership.currentUserId())
+                : trajetRepository.findAll();
+        return trajets.stream()
                 .map(mapper::toResponseDTO)
                 .collect(Collectors.toList());
     }
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0) and @ownership.ownsConducteur(#p1.conducteurId)")
     public TrajetResponseDTO updateTrajet(Long id, TrajetRequestDTO requestDTO) {
         // 1. Verifier les informations et recuperer les donnees
         verifierInformationsTrajet(requestDTO);
@@ -121,7 +133,7 @@ public class TrajetServiceImpl implements TrajetService {
 
         int placesReservees = trajet.getPlacesProposees() - trajet.getPlacesRestantes();
         if (placesProposees < placesReservees) {
-            throw new BusinessException("Le nombre de places proposees ne peut pas etre inferieur aux places deja reservees.");
+            throw new BusinessException("seats_already_reserved", "Le nombre de places proposees ne peut pas etre inferieur aux places deja reservees.");
         }
 
 
@@ -138,6 +150,7 @@ public class TrajetServiceImpl implements TrajetService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0)")
     public void deleteTrajet(Long id) {
         if (!trajetRepository.existsById(id)) {
             throw new ResourceNotFoundException("Trajet introuvable avec l'ID : " + id);
@@ -147,21 +160,24 @@ public class TrajetServiceImpl implements TrajetService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0)")
     public TrajetResponseDTO terminerTrajet(Long id) {
         Trajet trajet = trajetRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable avec l'ID : " + id));
 
         if (LocalDateTime.now().isBefore(trajet.getDateDepart())) {
-            throw new BusinessException("Le trajet ne peut pas etre termine avant son depart.");
+            throw new BusinessException("trip_not_departed", "Le trajet ne peut pas etre termine avant son depart.");
         }
 
         trajet.setStatut(StatutTrajet.TERMINE);
         Trajet savedTrajet = trajetRepository.save(trajet);
+        BusinessEvents.record("trip_completed", savedTrajet.getId(), savedTrajet.getId(), 200);
         return mapper.toResponseDTO(savedTrajet);
     }
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('CONDUCTEUR') and @ownership.ownsTrajet(#p0)")
     public void annulerTrajet(Long id) {
         Trajet trajet = trajetRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable avec l'ID : " + id));
@@ -169,15 +185,22 @@ public class TrajetServiceImpl implements TrajetService {
         trajet.setStatut(StatutTrajet.ANNULE);
         trajet.getReservations().stream()
                 .filter(reservation -> reservation.getStatut() == StatutReservation.CONFIRMEE)
-                .forEach(reservation -> reservation.setStatut(StatutReservation.ANNULEE));
+                .forEach(reservation -> {
+                    reservation.setStatut(StatutReservation.ANNULEE);
+                    BusinessEvents.record("reservation_cancelled_by_trip", reservation.getId(), trajet.getId(), 204);
+                });
         trajetRepository.save(trajet);
+        BusinessEvents.record("trip_cancelled", trajet.getId(), trajet.getId(), 204);
     }
 
     @Override
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('PASSAGER', 'CONDUCTEUR')")
     public List<TrajetResponseDTO> rechercherTrajets(String villeDepart, String villeArrivee) {
-        return trajetRepository.rechercherParSegment(villeDepart, villeArrivee)
-                .stream()
+        List<Trajet> trajets = ownership.isConducteur()
+                ? trajetRepository.rechercherParSegment(villeDepart, villeArrivee, ownership.currentUserId())
+                : trajetRepository.rechercherParSegment(villeDepart, villeArrivee);
+        return trajets.stream()
                 .map(trajet -> mapper.toResponseDTO(trajet))
                 .toList();
     }
@@ -253,7 +276,6 @@ public class TrajetServiceImpl implements TrajetService {
             throw new BadRequestException("La date de depart doit etre dans le present ou le futur.");
         }
     }
-
 
 
 }
